@@ -27,10 +27,10 @@ body{background:var(--bg);color:var(--text);font:400 16px system-ui,sans-serif;d
 #start{background:var(--panel);color:var(--text);border:0;border-radius:14px;padding:14px 30px;font-size:17px}
 #start:active{background:var(--press)}
 #msg{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:20px;color:#8aa}
-.ab{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.ab button{width:56px;height:56px;font-size:22px;background:#50658a;color:white}#msg[hidden]{display:none}#pad{position:relative;min-height:0}#top{gap:8px;padding:6px max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left))}#top button{background:#26383e;color:white;border:0;border-radius:8px;padding:8px;font:inherit}#pad.custom [data-k]{position:absolute;margin:0;transform:translate(-50%,-50%);z-index:2}#pad.edit [data-k]{outline:2px dashed #f0a83c;cursor:move}#pad.custom .dpad,#pad.custom .right,#pad.custom .ab{display:contents}#pad.custom .mid{display:none}#pad.custom .dpad button{width:clamp(40px,9vw,72px);height:clamp(40px,9vw,72px)}#pad.custom .ab button{width:clamp(40px,8vw,56px);height:clamp(40px,8vw,56px)}#pad.custom #start{white-space:nowrap;padding:10px 18px}#hint{font-size:12px;color:#f0a83c;text-align:center} </style>
+.ab{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.ab button{width:56px;height:56px;font-size:22px;background:#50658a;color:white}#msg[hidden]{display:none}#pad{position:relative;min-height:0}#top{gap:8px;padding:6px max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left))}#top button{background:#26383e;color:white;border:0;border-radius:8px;padding:8px;font:inherit}#pad.custom [data-k]{position:absolute;margin:0;transform:translate(-50%,-50%);z-index:2}#pad.edit [data-k]{outline:2px dashed #f0a83c;cursor:move}#pad.custom .dpad,#pad.custom .right,#pad.custom .ab{display:contents}#pad.custom .mid{display:none}#pad.custom .dpad button{width:clamp(40px,9vw,72px);height:clamp(40px,9vw,72px)}#pad.custom .ab button{width:clamp(40px,8vw,56px);height:clamp(40px,8vw,56px)}#pad.custom #start{white-space:nowrap;padding:10px 18px}#hint{font-size:12px;color:#f0a83c;text-align:center} #top select{background:#26383e;color:white;border:0;border-radius:8px;padding:8px}#pad [hidden]{display:none!important}#pad.ps .ab{grid-template-columns:repeat(3,56px);grid-template-rows:repeat(3,56px)}#pad.ps [data-k=triangle]{grid-area:1/2;color:#72d6ae}#pad.ps [data-k=square]{grid-area:2/1;color:#e9a1dc}#pad.ps [data-k=circle]{grid-area:2/3;color:#ff9292}#pad.ps [data-k=cross]{grid-area:3/2;color:#9ebfff}#pad.ps .shoulders{display:flex;gap:6px} .shoulders button,#select{background:#26383e;color:white;border:0;border-radius:8px;padding:8px 12px}#pad.custom .shoulders{display:contents}#pad:not(.ps) .shoulders{display:none}#pad.ps .right{gap:5px}</style>
 </head>
 <body>
-<div id="top"><span id="who">Тоглогч</span><button id="edit">⚙ Байрлал</button><button id="reset" hidden>Анхны</button><span id="dot">холбогдож байна…</span></div>
+<div id="top"><span id="who">Тоглогч</span><select id="mode" aria-label="Удирдлагын төрөл"><option value="sega">SEGA</option><option value="ps">PlayStation</option></select><button id="edit">⚙ Байрлал</button><button id="reset" hidden>Анхны</button><span id="dot">холбогдож байна…</span></div>
 <div id="hint" hidden>Товч бүрийг хуруугаараа чирж байрлуулна. Дуусгах дарж хадгална.</div><div id="pad">
  <div class="dpad">
   <button class="up" data-k="up"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
@@ -40,11 +40,11 @@ body{background:var(--bg);color:var(--text);font:400 16px system-ui,sans-serif;d
   <button class="down" data-k="down"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>
  </div>
  <div class="right">
-  <div class="ab">
+  <div class="shoulders"><button data-k="l">L1</button><button data-k="l2">L2</button><button data-k="r">R1</button><button data-k="r2">R2</button></div><div class="ab">
    <button data-k="x">X</button><button data-k="y">Y</button><button data-k="z">Z</button><button class="b" data-k="b">B</button><button data-k="c">C</button>
-   <button class="a" data-k="a">A</button>
+   <button class="a" data-k="a">A</button><button data-k="triangle" hidden>△</button><button data-k="square" hidden>□</button><button data-k="circle" hidden>○</button><button data-k="cross" hidden>×</button>
   </div>
-  <button id="start" data-k="start">Эхлэх / Цэс</button>
+  <button id="select" data-k="select" hidden>SELECT</button><button id="start" data-k="start">Эхлэх / Цэс</button>
  </div>
 </div>
 <div id="msg" hidden></div>
@@ -68,15 +68,15 @@ function bind(el){
  el.addEventListener('mousedown',on);el.addEventListener('mouseup',off);el.addEventListener('mouseleave',off);
 }
 var editing=false,pad=document.getElementById('pad'),buttons=Array.prototype.slice.call(pad.querySelectorAll('[data-k]')),layout={},drag=null;
-function storageKey(){return 'mondrive-pad-v2-'+(innerWidth>innerHeight?'landscape':'portrait')}
+var mode='sega';try{mode=localStorage.getItem('mondrive-pad-mode')||'sega'}catch(e){};function storageKey(){return 'mondrive-pad-v3-'+mode+'-'+(innerWidth>innerHeight?'landscape':'portrait')}
 function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
 function apply(){pad.classList.add('custom');var r=pad.getBoundingClientRect();buttons.forEach(function(b){var k=b.dataset.k,v=layout[k];if(!v)return;var x=clamp(v[0]*r.width,b.offsetWidth/2,Math.max(b.offsetWidth/2,r.width-b.offsetWidth/2)),y=clamp(v[1]*r.height,b.offsetHeight/2,Math.max(b.offsetHeight/2,r.height-b.offsetHeight/2));b.style.left=x+'px';b.style.top=y+'px'})}
 function load(){try{layout=JSON.parse(localStorage.getItem(storageKey())||'{}')}catch(e){layout={}}if(Object.keys(layout).length){apply()}else{pad.classList.remove('custom');buttons.forEach(function(b){b.style.left='';b.style.top=''})}}
 function save(){try{localStorage.setItem(storageKey(),JSON.stringify(layout))}catch(e){document.getElementById('hint').textContent='Хадгалах боломжгүй байна'}}
-document.getElementById('edit').onclick=function(){if(!editing){keys={};buttons.forEach(function(b){b.classList.remove('on')});send();var r=pad.getBoundingClientRect();buttons.forEach(function(b){var t=b.getBoundingClientRect();layout[b.dataset.k]=[(t.left+t.width/2-r.left)/r.width,(t.top+t.height/2-r.top)/r.height]});editing=true;apply();pad.classList.add('edit');this.textContent='✓ Дуусгах'}else{editing=false;drag=null;save();pad.classList.remove('edit');this.textContent='⚙ Байрлал'}document.getElementById('reset').hidden=!editing;document.getElementById('hint').hidden=!editing};
+document.getElementById('edit').onclick=function(){if(!editing){keys={};buttons.forEach(function(b){b.classList.remove('on')});send();var r=pad.getBoundingClientRect();buttons.forEach(function(b){if(b.hidden)return;var t=b.getBoundingClientRect();layout[b.dataset.k]=[(t.left+t.width/2-r.left)/r.width,(t.top+t.height/2-r.top)/r.height]});editing=true;apply();pad.classList.add('edit');this.textContent='✓ Дуусгах'}else{editing=false;drag=null;save();pad.classList.remove('edit');this.textContent='⚙ Байрлал'}document.getElementById('reset').hidden=!editing;document.getElementById('hint').hidden=!editing};
 document.getElementById('reset').onclick=function(){try{localStorage.removeItem(storageKey())}catch(e){}layout={};load();var r=pad.getBoundingClientRect();buttons.forEach(function(b){var t=b.getBoundingClientRect();layout[b.dataset.k]=[(t.left+t.width/2-r.left)/r.width,(t.top+t.height/2-r.top)/r.height]});apply()};
 buttons.forEach(function(b){b.addEventListener('pointerdown',function(e){if(!editing)return;e.preventDefault();drag={b:b,id:e.pointerId};b.setPointerCapture(e.pointerId)});b.addEventListener('pointermove',function(e){if(!editing||!drag||drag.id!==e.pointerId)return;var r=pad.getBoundingClientRect();layout[b.dataset.k]=[clamp((e.clientX-r.left)/r.width,0,1),clamp((e.clientY-r.top)/r.height,0,1)];apply()});function end(e){if(drag&&drag.id===e.pointerId)drag=null}b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end)});
-window.addEventListener('resize',function(){if(editing)apply();else load()});load();
+function setMode(v){if(editing)document.getElementById('edit').click();mode=v==='ps'?'ps':'sega';keys={};buttons.forEach(function(b){b.classList.remove('on');var k=b.dataset.k;b.hidden=mode==='ps'?['a','b','c','x','y','z'].indexOf(k)>=0:['triangle','square','circle','cross','l','r','l2','r2','select'].indexOf(k)>=0});pad.classList.toggle('ps',mode==='ps');document.getElementById('start').textContent=mode==='ps'?'START':'Эхлэх / Цэс';document.getElementById('mode').value=mode;try{localStorage.setItem('mondrive-pad-mode',mode)}catch(e){}load();send()}document.getElementById('mode').onchange=function(){setMode(this.value)};window.addEventListener('resize',function(){if(editing)apply();else load()});setMode(mode);
 Array.prototype.forEach.call(document.querySelectorAll('[data-k]'),bind);
 window.addEventListener("blur",function(){keys={};send()});setInterval(send,1000); // холбогдсон хэвээр байгааг мэдэгдэх
 send();
