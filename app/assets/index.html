@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>MonDrive</title>
+<style>
+:root{--bg:#10191b;--panel:#1b282b;--press:#26373b;--text:#e9eee9;--dim:#a9b8b5;--amber:#f0a83c}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font:400 20px/1.3 Roboto,"Noto Sans",sans-serif;-webkit-user-select:none;user-select:none;overflow:hidden}
+button{font:inherit;color:inherit;background:var(--panel);border:0;border-radius:18px;text-align:left;cursor:pointer}
+button:active{background:var(--press)}
+button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+#app{height:100%;display:flex;flex-direction:column;padding:26px 32px 28px}
+header{display:flex;align-items:center;justify-content:space-between;min-height:76px;margin-bottom:22px}
+.clock{font-size:64px;font-weight:300;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-1px}
+.lead{display:flex;align-items:baseline}
+.date{color:var(--dim);font-size:21px;margin-left:20px}
+.wx{display:flex;align-items:center;margin-left:22px;padding-left:22px;border-left:1px solid #2a3a3d}
+.wx .wi{font-size:30px;line-height:1}
+.wx .wt{font-size:30px;font-weight:300;margin-left:10px;font-variant-numeric:tabular-nums}
+.wx .wc{color:var(--dim);font-size:18px;margin-left:10px}
+.zur{align-self:center;margin-left:12px;font-size:17px;padding:9px 16px;border-radius:14px}
+.title{font-size:36px;font-weight:500}
+#back{display:flex;align-items:center;justify-content:center;width:76px;height:76px;margin-right:22px}
+.sub{align-items:center}
+#upd{min-height:64px;padding:0 22px;font-size:18px;color:var(--dim);background:none}
+#upd.ready{background:var(--amber);color:#1c1405;font-weight:500}
+.acts{display:flex;align-items:center}#win{min-height:64px;padding:0 24px;margin-left:10px;font-size:19px}
+#eqBtn{position:fixed;left:32px;bottom:28px;z-index:6;min-height:56px;padding:0 24px;font-size:19px;background:var(--panel);box-shadow:0 6px 20px rgba(0,0,0,.45)}
+#app{position:relative}
+#app.radio #eqBtn{bottom:118px}
+#home{padding-bottom:84px}
+#eq{overflow-y:auto;padding:4px 6px 24px;max-width:900px}
+.eqhead{display:flex;align-items:center;justify-content:space-between;margin:6px 0 14px}
+.eqhead h3{font-size:22px;font-weight:500}
+.eqtoggle{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:17px}
+.eqtoggle input{width:24px;height:24px;accent-color:var(--amber)}
+.seg{display:flex;gap:10px;flex-wrap:wrap;margin:4px 0 16px}
+.seg button{background:var(--panel);padding:11px 18px;border-radius:12px;font-size:16px}
+.seg button.on{background:var(--amber);color:#1c1405}
+.eqrow{display:flex;align-items:center;margin:12px 0}
+.eqrow label{width:84px;color:var(--dim);font-size:16px;flex:none}
+.eqrow input[type=range]{flex:1;accent-color:var(--amber);height:34px}
+.eqval{width:66px;text-align:right;color:var(--dim);font-size:15px;flex:none}
+#eqMsg{color:var(--dim);padding:40px 20px;text-align:center;font-size:19px}
+main{flex:1;min-height:0}
+section{height:100%}
+[hidden]{display:none!important}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+#home{display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:1.15fr 1fr 0.78fr;grid-gap:18px;gap:18px}
+.tile{display:flex;flex-direction:column;justify-content:space-between;padding:26px 28px;min-height:0;overflow:hidden}
+.tile svg{width:56px;height:56px}
+.tile b{display:block;font-size:30px;font-weight:500;line-height:1.15}
+.tile span{color:var(--dim);font-size:18px}
+.yt{grid-column:span 3;position:relative;display:flex;padding:0;background:none;border-radius:18px;overflow:hidden}
+.yt .tile{flex:1;border-radius:0;background:#7c2323}
+.yt .tile:active{background:#8f2c2c}
+.yt .tile span{color:#f0c9c4}
+.yt .tv{flex:0 0 34%;margin-left:2px}
+.yt .tv svg{width:42px;height:42px}
+.yt .tv b{font-size:23px}
+.map{grid-column:span 3;background:#1f5246}
+.map:active{background:#28655a}
+.map span{color:#bcdccf}
+.w2{grid-column:span 2}
+.pair{display:flex;border-radius:18px;overflow:hidden;min-height:0}.pair .tile{flex:1;border-radius:0}.pair .side{flex:0 0 30%;margin-left:2px;justify-content:flex-end}.pair .side b{font-size:23px}
+.fm{color:#1c1405;background:var(--amber)}
+.gm{grid-column:span 6;background:#3a2b57}
+.gm:active{background:#473169}
+.gm span{color:#c9bce0}
+.fm:active{background:#dc962c}
+.fm span{color:#4f3708}
+
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));grid-auto-rows:minmax(132px,auto);grid-gap:16px;gap:16px;overflow-y:auto;align-content:start;padding:3px 3px 20px}
+.ch{padding:20px 22px;display:flex;flex-direction:column;justify-content:space-between}
+.ch b{font-size:25px;font-weight:500;line-height:1.2}
+.ch small{font-size:17px;color:var(--dim)}
+.ch .freq{font-size:42px;font-weight:300;line-height:1;font-variant-numeric:tabular-nums;color:var(--text)}
+.ch .web{font-size:23px;line-height:42px;color:var(--dim)}
+.ch.on{background:var(--amber);color:#1c1405}
+.ch.on .freq,.ch.on small,.ch.on .web{color:#1c1405}
+
+#bar{display:flex;align-items:center;margin-top:18px;background:var(--panel);border-radius:18px;padding:10px 10px 10px 26px;min-height:84px}
+#bar div{flex:1;min-width:0}
+#bar b{display:block;font-weight:500;font-size:23px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bar small{color:var(--dim);font-size:17px}
+#stop{background:var(--press);padding:0 30px;height:64px;font-size:20px}
+@media (max-height:560px){
+ #app{padding:16px 22px}header{min-height:60px;margin-bottom:14px}.clock{font-size:48px}#back{width:62px;height:62px}
+ .tile{padding:16px 20px}.tile svg{width:38px;height:38px}.yt .tv svg{width:32px;height:32px}.tile b{font-size:24px}.yt .tv b{font-size:20px}.tile span{font-size:16px}
+ #bar{min-height:66px;margin-top:12px;padding:6px 6px 6px 20px}#stop{height:54px}
+}
+@media (orientation:portrait){
+ #home{grid-template-rows:1.1fr 1.1fr 0.9fr 0.9fr 0.8fr}
+ .yt,.map,.fm{grid-column:span 6}.w2.half{grid-column:span 3}
+ .lead{flex-wrap:wrap}.lead.sub{flex-wrap:nowrap}
+}
+/* хөвөгч цонх */
+@media (max-width:680px){
+ #app{padding:14px 16px}header{min-height:48px;margin-bottom:12px}.clock{font-size:38px}.date{font-size:16px;margin-left:12px}.title{font-size:25px}
+ #back{width:54px;height:54px;margin-right:14px}#upd{min-height:48px;padding:0 14px;font-size:15px}#win{min-height:48px;font-size:16px}
+ .wx{margin-left:12px;padding-left:12px}.wx .wi,.wx .wt{font-size:22px}.wx .wc{display:none}
+ .zur{margin-left:12px;font-size:15px;padding:7px 12px}
+ #home{grid-gap:10px;gap:10px}.tile{padding:14px 16px}.tile svg{width:34px;height:34px}.yt .tv svg{width:30px;height:30px}
+ .tile b{font-size:21px}.yt .tv b,.pair .side b{font-size:18px}.tile span{font-size:14px}
+ .list{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));grid-auto-rows:minmax(96px,auto);grid-gap:10px;gap:10px}.ch{padding:12px 14px}.ch b{font-size:19px}.ch small{font-size:14px}.ch .freq{font-size:30px}.ch .web{font-size:17px;line-height:30px}
+ #bar{min-height:60px;margin-top:10px;padding:6px 6px 6px 16px}#bar b{font-size:18px}#bar small{font-size:14px}#stop{height:48px;padding:0 18px;font-size:17px}
+}
+@media (max-width:680px) and (max-height:380px){
+ header{min-height:36px;margin-bottom:8px}.clock{font-size:28px}#back{width:44px;height:44px}#upd{min-height:36px}
+ #app{padding:10px 12px}.tile{padding:10px 12px}.tile span{display:none}.tile svg,.yt .tv svg{width:28px;height:28px}.tile b{font-size:18px}.yt .tv b{font-size:15px}
+ .date{font-size:14px}.wx,.zur{display:none}.ch{padding:9px 12px}.list{grid-auto-rows:minmax(78px,auto)}#bar{min-height:50px;margin-top:8px}#bar small{display:none}#stop{height:40px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+ <header>
+  <div class="lead" id="hHome"><div class="clock" id="clock">00:00</div><div class="date" id="date"></div><div class="wx" id="wx" hidden><span class="wi" id="wxI"></span><span class="wt" id="wxT"></span><span class="wc" id="wxC"></span></div><button class="zur" data-open="zurhai">☾ Зурхай</button><button class="zur" data-open="weather">⛅ Цаг агаар</button><button class="zur" data-open="valut">₮ Валют ханш</button></div>
+  <div class="lead sub" id="hSub" hidden><button id="back" aria-label="Буцах"><svg width="34" height="34" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div class="title" id="title"></div></div>
+  <div class="acts"><button id="upd"></button><button id="win">Цонхоор</button></div>
+ </header>
+ <main>
+  <section id="home">
+   <div class="yt">
+    <button class="tile" data-open="youtube"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10.5 9.2v5.6l4.6-2.8z" fill="currentColor"/></svg><div><b>YouTube</b><span>Монгол хадмалтай</span></div></button>
+    <button class="tile tv" data-open="youtubetv"><svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8"/></svg><div><b>ТВ горим</b><span>Кодоор нэвтэрнэ</span></div></button>
+   </div>
+   <button class="tile map" data-open="maps"><svg viewBox="0 0 24 24"><path d="M12 21.5s7-6.3 7-11.8a7 7 0 0 0-14 0c0 5.500 7 11.800 7 11.800z"/><circle cx="12" cy="9.700" r="2.400"/></svg><div><b>Google Maps</b><span>Газрын зураг, замын хөдөлгөөн</span></div></button>
+   <button class="tile w2 half" data-go="tv"><svg viewBox="0 0 24 24"><rect x="2.500" y="8" width="19" height="12.500" rx="2.500"/><path d="M8 3l4 5 4-5"/></svg><div><b>Монгол ТВ</b><span id="nTv"></span></div></button>
+   <div class="w2 half pair"><button class="tile" data-open="netflix"><svg viewBox="0 0 24 24"><path d="M3 9.500h18V20H3zM3 9.500l1-4.500 17-1v5.500M8.500 4.800l2 4.700M14.500 4.400l2 5.100"/></svg><div><b>Netflix</b><span>Бүртгэлээр нэвтэрнэ</span></div></button><button class="tile side" id="nApp" data-open="netflixapp" hidden><div><b>Апп</b></div></button></div>
+   <button class="tile w2 fm" data-go="fm"><svg viewBox="0 0 24 24"><path d="M3 9h18v11.500H3zM6 9l11-5.500"/><circle cx="8.500" cy="14.700" r="2.500"/><path d="M14.500 13h3.500M14.500 16.500h3.500"/></svg><div><b>FM радио</b><span id="nFm"></span></div></button>
+   <button class="tile gm" data-open="games"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="11" rx="3"/><path d="M8 11v3M6.5 12.5h3"/><circle cx="15.5" cy="12" r="1"/><circle cx="17.5" cy="14.5" r="1"/></svg><div><b>Тоглоом</b><span>Утсаа джойстик болгон 2 хүн тогло</span></div></button>
+  </section>
+  <section id="tv" class="list" hidden></section>
+  <section id="fm" class="list" hidden></section>
+  <section id="eq" hidden></section>
+ </main>
+ <div id="bar" hidden><div><b id="rName"></b><small id="rState"></small></div><button id="stop">Зогсоох</button></div>
+ <button id="eqBtn">♫ EQ</button>
+</div>
+<script>
+var $=function(i){return document.getElementById(i)},page='home',data={tv:[],fm:[]},st=null;
+var days=['Ням','Даваа','Мягмар','Лхагва','Пүрэв','Баасан','Бямба'];
+function tick(){var d=new Date();$('clock').textContent=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
+ $('date').textContent=days[d.getDay()]+', '+(d.getMonth()+1)+' сарын '+d.getDate()}
+tick();setInterval(tick,5000);
+// Цаг агаарын текст, тэмдэг (өгөгдлийг Android талаас татаж өгнө).
+function wmo(c){
+ if(c===0)return'Цэлмэг';if(c<=2)return'Багавтар үүлтэй';if(c===3)return'Үүлэрхэг';
+ if(c<=48)return'Манантай';if(c<=57)return'Шиврээ бороо';if(c<=67)return'Бороотой';
+ if(c<=77)return'Цас орно';if(c<=82)return'Аадар';if(c<=86)return'Цасан шуурга';return'Аянга цахилгаан'}
+function wicon(c){
+ if(c===0)return'☀️';if(c<=2)return'🌤️';if(c===3)return'☁️';if(c<=48)return'🌫️';
+ if(c<=67)return'🌧️';if(c<=77)return'❄️';if(c<=82)return'🌧️';if(c<=86)return'🌨️';return'⛈️'}
+function go(p){page=p;['home','tv','fm','eq'].forEach(function(x){$(x).hidden=x!==p});
+ $('hHome').hidden=p!=='home';$('hSub').hidden=p==='home';$('eqBtn').hidden=p!=='home';
+ $('title').textContent=p==='tv'?'Монгол ТВ':p==='fm'?'FM радио':'Дуу тохируулга'}
+function hz(f){return f>=1000?(f/1000)+'k':''+f}
+function openEq(){
+ go('eq');var info={};try{info=JSON.parse(App.eqInfo()||'{}')}catch(e){}
+ var e=$('eq');
+ if(!info.ok){e.innerHTML='<div id="eqMsg">Энэ төхөөрөмж дээр дуу тохируулга боломжгүй байна.</div>';return}
+ var h='<div class="eqhead"><h3>Дуу тохируулга</h3><label class="eqtoggle"><input type="checkbox" id="eqEn"'+(info.enabled?' checked':'')+'>Эквалайзер асаах</label></div>';
+ h+='<div class="seg" id="eqPre">';info.presets.forEach(function(p,i){h+='<button data-p="'+i+'">'+p+'</button>'});
+ h+='<button data-flat="1">Тэгшлэх</button><button data-v="1">Караоке (хоолой намдаах)</button></div>';
+ info.bands.forEach(function(b,i){h+='<div class="eqrow"><label>'+hz(b.freq)+' Гц</label><input type="range" min="'+info.min+'" max="'+info.max+'" value="'+b.level+'" data-b="'+i+'"><span class="eqval" id="eqv'+i+'">'+Math.round(b.level/100)+' dB</span></div>'});
+ if(info.bass)h+='<div class="eqrow"><label>Басс</label><input type="range" min="0" max="1000" value="0" id="eqBass"></div>';
+ if(info.virt)h+='<div class="eqrow"><label>Орон зай</label><input type="range" min="0" max="1000" value="0" id="eqVirt"></div>';
+ if(info.loud)h+='<div class="eqrow"><label>Чангаруулах</label><input type="range" min="0" max="2000" value="0" id="eqLoud"></div>';
+ h+='<div class="eqrow"><label>Дуу</label><input type="range" min="0" max="'+info.volMax+'" value="'+info.vol+'" id="eqVol"></div>';
+ e.innerHTML=h;
+ $('eqEn').onchange=function(){App.eqEnable(this.checked)};
+ function reload(){try{var n=JSON.parse(App.eqInfo()||'{}');if(n.bands)n.bands.forEach(function(b,i){var el=e.querySelector('input[data-b="'+i+'"]');if(el){el.value=b.level;$('eqv'+i).textContent=Math.round(b.level/100)+' dB'}})}catch(e){}}
+ e.querySelectorAll('#eqPre button').forEach(function(btn){btn.onclick=function(){
+  if(btn.dataset.v){App.eqVocal(true)}else if(btn.dataset.flat){App.eqVocal(false)}else{App.eqPreset(+btn.dataset.p)}
+  $('eqEn').checked=true;setTimeout(reload,180)}});
+ e.querySelectorAll('input[data-b]').forEach(function(s){s.oninput=function(){
+  App.eqEnable(true);App.eqBand(+s.dataset.b,+s.value);$('eqEn').checked=true;$('eqv'+s.dataset.b).textContent=Math.round(s.value/100)+' dB'}});
+ if($('eqBass'))$('eqBass').oninput=function(){App.eqBass(+this.value)};
+ if($('eqVirt'))$('eqVirt').oninput=function(){App.eqVirt(+this.value)};
+ if($('eqLoud'))$('eqLoud').oninput=function(){App.eqLoud(+this.value)};
+ $('eqVol').oninput=function(){App.eqVol(+this.value)};
+}
+window.back=function(){if(page!=='home'){go('home');return true}return false};
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e}
+function draw(){
+ $('nTv').textContent=data.tv.length+' суваг';$('nFm').textContent=data.fm.length+' станц';
+ $('tv').textContent='';data.tv.forEach(function(c){var b=el('button','ch');b.appendChild(el('b','',c.name));
+  b.appendChild(el('small','',c.stream?'Шууд':c.note));b.onclick=function(){App.tv(c.id)};$('tv').appendChild(b)});
+ $('fm').textContent='';data.fm.forEach(function(c){var on=st&&st.radio.id===c.id&&(st.radio.state==='playing'||st.radio.state==='loading');
+  var b=el('button','ch'+(on?' on':''));b.appendChild(c.freq?el('span','freq',c.freq):el('span','web','Онлайн'));b.appendChild(el('b','',c.name));
+  b.onclick=function(){on?App.stopRadio():App.radio(c.id)};$('fm').appendChild(b)})}
+window.setChannels=function(d){data=d;draw()};
+window.setState=function(s){st=s;
+ if(s.wx){$('wxI').textContent=wicon(s.wx.code);$('wxT').textContent=s.wx.t+'°';$('wxC').textContent=wmo(s.wx.code);$('wx').hidden=false}
+ $('nApp').hidden=!s.netflixApp;$('win').hidden=!!s.floating;draw();var r=s.radio;
+ $('bar').hidden=r.state==='stopped';$('app').classList.toggle('radio',r.state!=='stopped');$('rName').textContent=r.name;
+ $('rState').textContent={loading:'Холбогдож байна…',playing:'Тоглож байна',error:'Энэ станц одоогоор холбогдохгүй байна'}[r.state]||'';
+ $('stop').textContent=r.state==='error'?'Хаах':'Зогсоох';
+ var u=s.update,b=$('upd');b.className=u.state==='ready'?'ready':'';
+ b.textContent={checking:'Шинэчлэл шалгаж байна…',downloading:'Шинэ хувилбар татаж байна '+u.percent+'%',ready:u.message||(u.version+' хувилбарыг суулгах'),installing:'Суулгаж байна…',error:u.message}[u.state]||('Хувилбар '+s.version)};
+Array.prototype.forEach.call(document.querySelectorAll('[data-open]'),function(b){b.onclick=function(){App.open(b.getAttribute('data-open'))}});
+Array.prototype.forEach.call(document.querySelectorAll('[data-go]'),function(b){b.onclick=function(){go(b.getAttribute('data-go'))}});
+$('back').onclick=function(){go('home')};$('win').onclick=function(){App.window()};$('stop').onclick=function(){App.stopRadio()};
+$('eqBtn').onclick=function(){openEq()};
+$('upd').onclick=function(){App.update()};
+</script>
+</body>
+</html>

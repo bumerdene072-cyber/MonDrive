@@ -1,0 +1,1097 @@
+package mn.mondrive.app;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ComponentCallbacks;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.GradientDrawable;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.media.AudioManager;
+import android.media.MediaPlayer;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.provider.Settings;
+import android.view.Gravity;
+import android.util.DisplayMetrics;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.webkit.CookieManager;
+import android.webkit.GeolocationPermissions;
+import android.webkit.JavascriptInterface;
+import android.webkit.JsResult;
+import android.webkit.PermissionRequest;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageButton;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import android.widget.Toast;
+import android.widget.VideoView;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+
+public class MainActivity extends Activity implements LocationListener {
+    private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
+    private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
+    private static final int BG = 0xFF10191B, PANEL = 0xFF1B282B, TEXT = 0xFFE9EEE9, AMBER = 0xFFF0A83C;
+    private static final String NETFLIX = "com.netflix.mediaclient";
+    private static final String GMAPS = "com.google.android.apps.maps";
+    private static final int REQ_LOCATION = 7;
+    private static final long UPDATE_EVERY = 3 * 60 * 60 * 1000L;
+
+    // YouTube бичлэг бүрийн хадмалыг автоматаар монгол руу орчуулна (тоглуулагчийн дотоод API).
+    // Хадмалгүй бичлэгийг орчуулах боломжгүй. Бичлэг солигдох бүрт дахин тохируулна.
+    private static final String CAPTION_JS =
+            "(function(){if(window.__mnCC)return;window.__mnCC=1;"
+            + "function P(){return document.querySelector('#movie_player')||document.querySelector('.html5-video-player')}"
+            + "setInterval(function(){try{var p=P();if(!p||!p.getOption||!p.setOption)return;"
+            + "var c=p.getOption('captions','track')||{};"
+            + "if(((c.translationLanguage||{}).languageCode)==='mn')return;"
+            + "var t=p.getOption('captions','tracklist',{includeAsr:true});"
+            + "if(!t){p.loadModule('captions');return}if(!t.length)return;"
+            + "if(!c.languageCode)p.setOption('captions','track',t[0]);"
+            + "p.setOption('captions','track',{translationLanguage:{languageCode:'mn'}});"
+            + "}catch(e){}},1500)})()";
+
+    private final Handler ui = new Handler(Looper.getMainLooper());
+
+    private FrameLayout root, stage, fullscreen;
+    private LinearLayout content;
+    private WebView home, web;
+    private Shell shell;
+    private View bar, rail;
+    private WindowManager wm;                  // хөвөгч цонхонд
+    private WindowManager.LayoutParams wlp;
+    private boolean floating;
+    private VideoView video;
+    private ProgressBar progress;
+    private View dpad, guard;
+    private WebChromeClient.CustomViewCallback fullscreenCallback;
+    private GeolocationPermissions.Callback geoCallback;
+    private String geoOrigin;
+
+    private String mode = "home";     // home | youtube | tvweb | maps | zurhai | weather | valut | netflix | tv
+    private String fallbackPage;
+    private boolean moving;
+    private boolean homeReady;
+    private boolean visible;
+    private long lastCheck = -UPDATE_EVERY;
+    private double lastLat, lastLon;
+    private boolean hasGeo;
+    private int wxTemp, wxCode = -1;
+    private long wxAt;
+    private final Audio audio = new Audio();
+    private GameServer gameServer;
+
+    // ---------- амьдралын мөчлөг ----------
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
+        wm = (WindowManager) getApplicationContext().getSystemService(Context.WINDOW_SERVICE);
+        gameServer = new GameServer(this);
+        getApplication().registerComponentCallbacks(rotation);
+        buildUi();
+        RadioService.listener = new RadioService.Listener() {
+            @Override public void onRadio() { pushState(); }
+        };
+        Updater.listener = new Updater.Listener() {
+            @Override public void onUpdate() { pushState(); }
+        };
+        if (!hasLocation()) {
+            if (Build.VERSION.SDK_INT >= 23) {
+                requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION);
+            }
+        }
+        refreshChannels();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        visible = true;
+        if (floating) dock();
+        Updater.foreground = true;
+        home.onResume();
+        if (web != null) web.onResume();
+        if (video != null) video.start();
+        startLocation();
+        if (SystemClock.elapsedRealtime() - lastCheck > UPDATE_EVERY) {
+            lastCheck = SystemClock.elapsedRealtime();
+            Updater.check(this);
+        }
+        refreshWeather();
+        pushState();
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        visible = false;
+        Updater.foreground = false;
+        CookieManager.getInstance().flush(); // нэвтрэлтийг хадгална
+        if (floating) return; // цонхонд үргэлжлүүлэн ажиллана
+        if (web != null) web.onPause();
+        if (video != null) video.pause();
+        home.onPause();
+        ((LocationManager) getSystemService(LOCATION_SERVICE)).removeUpdates(this);
+        ui.removeCallbacks(guardTimeout);
+        setMoving(false);
+    }
+
+    @Override protected void onStop() {
+        super.onStop();
+        // Радио тоглож байхад шинэчилбэл дуу тасарна, тиймээс зөвхөн чимээгүй үед.
+        if (!floating && !RadioService.active()) Updater.installInBackground(this);
+    }
+
+    @Override protected void onDestroy() {
+        if (gameServer != null) gameServer.stop();
+        RadioService.listener = null;
+        Updater.listener = null;
+        getApplication().unregisterComponentCallbacks(rotation);
+        closeContent();
+        if (floating) {
+            dock();
+            ((LocationManager) getSystemService(LOCATION_SERVICE)).removeUpdates(this);
+        }
+        ui.removeCallbacksAndMessages(null);
+        home.destroy();
+        super.onDestroy();
+    }
+
+    @Override public void onBackPressed() {
+        if (fullscreen != null) {
+            hideFullscreen();
+        } else if (mode.equals("tvweb")) {
+            key(KeyEvent.KEYCODE_ESCAPE);
+        } else if (web != null && web.canGoBack()) {
+            web.goBack();
+        } else if (!mode.equals("home")) {
+            goHome();
+        } else {
+            home.evaluateJavascript("window.back()", new android.webkit.ValueCallback<String>() {
+                @Override public void onReceiveValue(String handled) {
+                    if (!"true".equals(handled) && !floating) moveTaskToBack(true);
+                }
+            });
+        }
+    }
+
+    // ---------- дэлгэц ----------
+
+    private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    private void buildUi() {
+        root = new FrameLayout(this);
+        root.setBackgroundColor(BG);
+
+        home = new WebView(this);
+        home.setBackgroundColor(BG);
+        home.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        home.getSettings().setJavaScriptEnabled(true);
+        home.getSettings().setTextZoom(100);
+        home.addJavascriptInterface(new Bridge(), "App");
+        home.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, String url) { return true; }
+            @Override public void onPageFinished(WebView v, String url) {
+                homeReady = true;
+                pushChannels();
+                pushState();
+            }
+        });
+        home.loadUrl("file:///android_asset/index.html");
+        root.addView(home, new FrameLayout.LayoutParams(MATCH, MATCH));
+
+        content = new LinearLayout(this);
+        content.setBackgroundColor(BG);
+        content.setClickable(true);
+        content.setVisibility(View.GONE);
+
+        LinearLayout rail = new LinearLayout(this);
+        this.rail = rail;
+        rail.setOrientation(LinearLayout.VERTICAL);
+        rail.setPadding(dp(8), dp(12), dp(8), dp(12));
+        rail.addView(railButton(R.drawable.ic_home, "Нүүр", new View.OnClickListener() {
+            @Override public void onClick(View v) { goHome(); }
+        }));
+        rail.addView(railButton(R.drawable.ic_back, "Буцах", new View.OnClickListener() {
+            @Override public void onClick(View v) { onBackPressed(); }
+        }));
+        rail.addView(railButton(R.drawable.ic_reload, "Дахин ачаалах", new View.OnClickListener() {
+            @Override public void onClick(View v) { if (web != null) web.reload(); }
+        }));
+        rail.addView(railButton(R.drawable.ic_float, "Цонхоор", new View.OnClickListener() {
+            @Override public void onClick(View v) { startFloat(); }
+        }));
+        content.addView(rail, new LinearLayout.LayoutParams(dp(80), MATCH));
+
+        stage = new FrameLayout(this);
+        stage.setBackgroundColor(Color.BLACK);
+        content.addView(stage, new LinearLayout.LayoutParams(0, MATCH, 1f));
+
+        progress = new ProgressBar(this);
+        stage.addView(progress, new FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER));
+        dpad = buildDpad();
+        FrameLayout.LayoutParams dl = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM | Gravity.END);
+        dl.setMargins(0, 0, dp(20), dp(20));
+        stage.addView(dpad, dl);
+        root.addView(content, new FrameLayout.LayoutParams(MATCH, MATCH));
+
+        guard = buildGuard();
+        guard.setVisibility(View.GONE);
+        root.addView(guard, new FrameLayout.LayoutParams(MATCH, MATCH));
+
+        bar = buildBar();
+        bar.setVisibility(View.GONE);
+        shell = new Shell(this);
+        shell.setBackgroundColor(BG);
+        shell.setFitsSystemWindows(true);
+        shell.addView(bar, new LinearLayout.LayoutParams(MATCH, dp(52)));
+        shell.addView(root, new LinearLayout.LayoutParams(MATCH, 0, 1f));
+        setContentView(shell);
+    }
+
+    private GradientDrawable rounded(int color, float r) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(dp(r));
+        return g;
+    }
+
+    private ImageButton iconButton(int icon, String label, int size, View.OnClickListener l) {
+        ImageButton b = new ImageButton(this);
+        b.setImageResource(icon);
+        b.setContentDescription(label);
+        b.setBackground(rounded(PANEL, 14));
+        b.setOnClickListener(l);
+        b.setLayoutParams(new LinearLayout.LayoutParams(dp(size), dp(size)));
+        return b;
+    }
+
+    private View railButton(int icon, String label, View.OnClickListener l) {
+        ImageButton b = iconButton(icon, label, 64, l);
+        ((LinearLayout.LayoutParams) b.getLayoutParams()).bottomMargin = dp(12);
+        return b;
+    }
+
+    private View buildDpad() {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(8), dp(8), dp(8), dp(8));
+        col.setBackground(rounded(0xCC10191B, 20));
+        Object[][] rows = {
+                {null, new int[]{R.drawable.ic_up, KeyEvent.KEYCODE_DPAD_UP}, null},
+                {new int[]{R.drawable.ic_left, KeyEvent.KEYCODE_DPAD_LEFT}, new int[]{0, KeyEvent.KEYCODE_ENTER},
+                        new int[]{R.drawable.ic_right, KeyEvent.KEYCODE_DPAD_RIGHT}},
+                {null, new int[]{R.drawable.ic_down, KeyEvent.KEYCODE_DPAD_DOWN}, null}};
+        for (Object[] r : rows) {
+            LinearLayout row = new LinearLayout(this);
+            for (Object cell : r) {
+                View v;
+                if (cell == null) {
+                    v = new View(this);
+                } else {
+                    final int[] k = (int[]) cell;
+                    View.OnClickListener l = new View.OnClickListener() {
+                        @Override public void onClick(View x) { key(k[1]); }
+                    };
+                    if (k[0] == 0) {
+                        Button ok = new Button(this);
+                        ok.setText("OK");
+                        ok.setTextSize(18);
+                        ok.setTextColor(BG);
+                        ok.setPadding(0, 0, 0, 0);
+                        ok.setStateListAnimator(null);
+                        ok.setBackground(rounded(AMBER, 14));
+                        ok.setOnClickListener(l);
+                        v = ok;
+                    } else {
+                        v = iconButton(k[0], "", 64, l);
+                    }
+                    v.setFocusable(false); // фокус WebView дээр үлдэнэ
+                }
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(64), dp(64));
+                lp.setMargins(dp(3), dp(3), dp(3), dp(3));
+                row.addView(v, lp);
+            }
+            col.addView(row);
+        }
+        return col;
+    }
+
+    private View buildGuard() {
+        LinearLayout g = new LinearLayout(this);
+        g.setOrientation(LinearLayout.VERTICAL);
+        g.setGravity(Gravity.CENTER);
+        g.setBackgroundColor(BG);
+        g.setClickable(true);
+        TextView t = new TextView(this);
+        t.setText("Машин хөдөлж байна");
+        t.setTextColor(TEXT);
+        t.setTextSize(34);
+        t.setGravity(Gravity.CENTER);
+        g.addView(t);
+        TextView s = new TextView(this);
+        s.setText("Дуу үргэлжилнэ. Зогсоход дүрс буцаж гарна.");
+        s.setTextColor(0xFFA9B8B5);
+        s.setTextSize(20);
+        s.setGravity(Gravity.CENTER);
+        s.setPadding(dp(24), dp(10), dp(24), dp(28));
+        g.addView(s);
+        Button b = new Button(this);
+        b.setText("Нүүр");
+        b.setAllCaps(false);
+        b.setTextSize(20);
+        b.setTextColor(BG);
+        b.setBackground(rounded(AMBER, 14));
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { goHome(); }
+        });
+        g.addView(b, new LinearLayout.LayoutParams(dp(180), dp(68)));
+        return g;
+    }
+
+    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
+
+    // ---------- хөвөгч цонх ----------
+
+    private final ComponentCallbacks rotation = new ComponentCallbacks() {
+        @Override public void onConfigurationChanged(Configuration c) {
+            ui.post(new Runnable() {
+                @Override public void run() { if (floating) layoutFloat(true); }
+            });
+        }
+        @Override public void onLowMemory() {}
+    };
+
+    private SharedPreferences prefs() { return getSharedPreferences("window", MODE_PRIVATE); }
+
+    private View buildBar() {
+        LinearLayout b = new LinearLayout(this);
+        b.setGravity(Gravity.CENTER_VERTICAL);
+        b.setBackgroundColor(PANEL);
+        barButton(b, R.drawable.ic_home, "Нүүр", new View.OnClickListener() {
+            @Override public void onClick(View v) { goHome(); }
+        });
+        barButton(b, R.drawable.ic_back, "Буцах", new View.OnClickListener() {
+            @Override public void onClick(View v) { onBackPressed(); }
+        });
+        View grip = new View(this);
+        GradientDrawable line = rounded(0xFF6F817E, 3);
+        android.graphics.drawable.LayerDrawable g =
+                new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{line});
+        g.setLayerInset(0, dp(10), dp(23), dp(10), dp(23));
+        grip.setBackground(g);
+        grip.setContentDescription("Зөөх");
+        grip.setOnTouchListener(new View.OnTouchListener() {
+            float dx, dy;
+            @Override public boolean onTouch(View v, MotionEvent e) {
+                if (!floating) return false;
+                if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    dx = wlp.x - e.getRawX();
+                    dy = wlp.y - e.getRawY();
+                } else if (e.getActionMasked() == MotionEvent.ACTION_MOVE) {
+                    wlp.x = Math.round(e.getRawX() + dx);
+                    wlp.y = Math.round(e.getRawY() + dy);
+                    layoutFloat(false);
+                } else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
+                    prefs().edit().putInt("x", wlp.x).putInt("y", wlp.y).apply();
+                }
+                return true;
+            }
+        });
+        b.addView(grip, new LinearLayout.LayoutParams(0, MATCH, 1f));
+        barButton(b, R.drawable.ic_size, "Хэмжээ солих", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                prefs().edit().putInt("size", (prefs().getInt("size", 0) + 1) % 3).apply();
+                if (floating) layoutFloat(true);
+            }
+        });
+        barButton(b, R.drawable.ic_full, "Бүтэн дэлгэц", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            }
+        });
+        barButton(b, R.drawable.ic_close, "Хаах", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                goHome();
+                dock();
+                stopLocation();
+            }
+        });
+        return b;
+    }
+
+    private void barButton(LinearLayout b, int icon, String label, View.OnClickListener l) {
+        ImageButton i = iconButton(icon, label, 52, l);
+        i.setBackgroundColor(PANEL);
+        b.addView(i);
+    }
+
+    private void startFloat() {
+        if (floating) return;
+        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
+            toast("MonDrive-д бусад аппын дээр гарах зөвшөөрөл өгөөд буцаж ирнэ үү");
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+            } catch (Exception e) {
+                toast("Энэ машинд тохиргооны цонх алга. ADB-ээр зөвшөөрөл өгнө үү.");
+            }
+            return;
+        }
+        ViewGroup parent = (ViewGroup) shell.getParent();
+        parent.removeView(shell);
+        wlp = new WindowManager.LayoutParams(1, 1,
+                Build.VERSION.SDK_INT >= 26 ? 2038 : WindowManager.LayoutParams.TYPE_PHONE,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                        | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+                        | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
+                        | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
+                PixelFormat.TRANSLUCENT);
+        wlp.gravity = Gravity.TOP | Gravity.START;
+        wlp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN;
+        wlp.x = prefs().getInt("x", Integer.MAX_VALUE / 2); // анх баруун талд
+        wlp.y = prefs().getInt("y", 0);
+        floating = true;
+        applyMode();
+        sizeFloat();
+        try {
+            wm.addView(shell, wlp);
+        } catch (RuntimeException e) {
+            floating = false;
+            applyMode();
+            setContentView(shell);
+            toast("Цонх нээгдсэнгүй");
+            return;
+        }
+        shell.listener = new Shell.Listener() {
+            @Override public void onTouchInside(boolean inside) { focusFloat(inside); }
+            @Override public void onBack() { onBackPressed(); }
+        };
+        Compat.startForeground(this, new Intent(this, FloatService.class));
+        pushState();
+        moveTaskToBack(true);
+    }
+
+    /** Цонхыг хааж, дэлгэцийг Activity руу буцаана. */
+    private void dock() {
+        if (!floating) return;
+        floating = false;
+        shell.listener = null;
+        try {
+            wm.removeViewImmediate(shell);
+        } catch (IllegalArgumentException ignored) {
+        }
+        applyMode();
+        setContentView(shell);
+        stopService(new Intent(this, FloatService.class));
+        pushState();
+    }
+
+    private void applyMode() {
+        bar.setVisibility(floating ? View.VISIBLE : View.GONE);
+        rail.setVisibility(floating ? View.GONE : View.VISIBLE);
+        float k = floating ? 0.72f : 1f;
+        dpad.setPivotX(dp(226));
+        dpad.setPivotY(dp(226));
+        dpad.setScaleX(k);
+        dpad.setScaleY(k);
+    }
+
+    /** Гар бичих үед л фокус авна. Бусад үед доорх апп (камер) хэвээрээ удирдагдана. */
+    private void focusFloat(boolean on) {
+        if (!floating) return;
+        int f = on ? wlp.flags & ~WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                : wlp.flags | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
+        if (f == wlp.flags) return;
+        wlp.flags = f;
+        wm.updateViewLayout(shell, wlp);
+    }
+
+    private void sizeFloat() {
+        DisplayMetrics m = new DisplayMetrics();
+        wm.getDefaultDisplay().getMetrics(m);
+        boolean wide = m.widthPixels >= m.heightPixels;
+        int size = prefs().getInt("size", 0); // 0 тал, 1 гуравны нэг, 2 жижиг
+        if (size == 2) {
+            wlp.width = Math.round(m.widthPixels * (wide ? 0.42f : 0.66f));
+            wlp.height = Math.min(m.heightPixels, Math.round(wlp.width * 9f / 16f) + dp(52));
+        } else {
+            float k = size == 0 ? 0.5f : 0.34f;
+            wlp.width = wide ? Math.round(m.widthPixels * k) : m.widthPixels;
+            wlp.height = wide ? m.heightPixels : Math.round(m.heightPixels * k);
+        }
+        wlp.x = Math.max(0, Math.min(wlp.x, m.widthPixels - wlp.width));
+        wlp.y = Math.max(0, Math.min(wlp.y, m.heightPixels - wlp.height));
+    }
+
+    private void layoutFloat(boolean save) {
+        sizeFloat();
+        wm.updateViewLayout(shell, wlp);
+        if (save) prefs().edit().putInt("x", wlp.x).putInt("y", wlp.y).apply();
+    }
+
+    private void stopLocation() {
+        ((LocationManager) getSystemService(LOCATION_SERVICE)).removeUpdates(this);
+        ui.removeCallbacks(guardTimeout);
+        setMoving(false);
+    }
+
+    // ---------- агуулга ----------
+
+    private void closeContent() {
+        ui.removeCallbacks(keepPlaying);
+        hideFullscreen();
+        fallbackPage = null;
+        if (web != null) {
+            stage.removeView(web);
+            web.stopLoading();
+            web.destroy();
+            web = null;
+        }
+        if (video != null) {
+            video.stopPlayback();
+            stage.removeView(video);
+            video = null;
+        }
+    }
+
+    private static boolean isPage(String m) {
+        return m.equals("maps") || m.equals("zurhai") || m.equals("weather") || m.equals("valut");
+    }
+
+    private void openGames() {
+        if (gameServer == null || !gameServer.start()) {
+            toast("Тоглоомын сервер эхэлж чадсангүй");
+            return;
+        }
+        openWeb("game", "http://127.0.0.1:" + gameServer.port() + "/game.html");
+    }
+
+    private void goHome() {
+        if (gameServer != null) gameServer.stop();
+
+        closeContent();
+        mode = "home";
+        content.setVisibility(View.GONE);
+        home.requestFocus();
+        updateGuard();
+    }
+
+    private void showContent(String m) {
+        closeContent();
+        mode = m;
+        dpad.setVisibility(m.equals("tvweb") ? View.VISIBLE : View.GONE);
+        progress.setVisibility(View.VISIBLE);
+        content.setVisibility(View.VISIBLE);
+        updateGuard();
+    }
+
+    private void openWeb(String m, String url) {
+        if (!isPage(m)) RadioService.stop(this);
+        showContent(m);
+        final WebView w = new WebView(this);
+        web = w;
+        w.setBackgroundColor(BG);
+        WebSettings s = w.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setGeolocationEnabled(true);
+        s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(true);
+        s.setAllowFileAccess(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        if (m.equals("tvweb")) s.setUserAgentString(Config.YOUTUBE_TV_UA);
+        // Netflix, Maps-д компьютерийн хувилбар: "аппаар нээх үү?" цонх гарахгүй.
+        if (m.equals("netflix") || m.equals("maps")) s.setUserAgentString(desktopUa(s.getUserAgentString()));
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(w, true);
+        w.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, String u) {
+                // "Аппыг суулга/нээх" рүү үсрэхээс сэргийлнэ. Бүх зүйл вэбэд үлдэнэ.
+                if (u.startsWith("market:") || u.contains("play.google.com")) return true;
+                // Газрын зургийн жолоодлого апп руу үсрэхгүй, вэбэд үлдэнэ.
+                if (u.startsWith("geo:") || u.startsWith("google.navigation:") || u.startsWith("comgooglemaps:")) {
+                    return true;
+                }
+                if (u.startsWith("http://") || u.startsWith("https://")) return false;
+                if (u.startsWith("intent:")) {
+                    try {
+                        String f = Intent.parseUri(u, Intent.URI_INTENT_SCHEME).getStringExtra("browser_fallback_url");
+                        if (f != null && f.startsWith("https://") && !f.contains("play.google.com")) v.loadUrl(f);
+                    } catch (Exception ignored) {
+                    }
+                }
+                return true; // бусад апп руу автоматаар үсрэхгүй
+            }
+            @Override public void onPageStarted(WebView v, String u, Bitmap i) { progress.setVisibility(View.VISIBLE); }
+            @Override public void onPageFinished(WebView v, String u) {
+                progress.setVisibility(View.GONE);
+                if (m.equals("maps")) dismissAppPrompt(v);
+                if (m.equals("youtube") || m.equals("tvweb")) v.evaluateJavascript(CAPTION_JS, null);
+            }
+        });
+        w.setWebChromeClient(new WebChromeClient() {
+            @Override public void onProgressChanged(WebView v, int p) { if (p > 70) progress.setVisibility(View.GONE); }
+            @Override public void onShowCustomView(View v, CustomViewCallback cb) { showFullscreen(v, cb); }
+            @Override public void onHideCustomView() { hideFullscreen(); }
+            @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
+                boolean google = Uri.parse(origin).getHost() != null
+                        && (Uri.parse(origin).getHost().equals("google.com") || Uri.parse(origin).getHost().endsWith(".google.com"));
+                if (!google) {
+                    cb.invoke(origin, false, false);
+                } else if (hasLocation() || Build.VERSION.SDK_INT < 23) {
+                    cb.invoke(origin, true, false);
+                } else if (floating) {
+                    cb.invoke(origin, false, false);
+                } else {
+                    geoCallback = cb;
+                    geoOrigin = origin;
+                    requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION);
+                }
+            }
+            // Цонхны горимд Activity далд байгаа тул цонх нь харагдахгүй, хуудас гацахаас сэргийлнэ.
+            @Override public boolean onJsAlert(WebView v, String u, String msg, JsResult r) {
+                if (!floating) return false;
+                toast(msg);
+                r.confirm();
+                return true;
+            }
+            @Override public boolean onJsConfirm(WebView v, String u, String msg, JsResult r) {
+                if (!floating) return false;
+                toast(msg);
+                r.cancel();
+                return true;
+            }
+            @Override public void onPermissionRequest(PermissionRequest r) {
+                for (String x : r.getResources()) {
+                    if (PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID.equals(x)) {
+                        r.grant(new String[]{x});
+                        return;
+                    }
+                }
+                r.deny();
+            }
+        });
+        stage.addView(w, 0, new FrameLayout.LayoutParams(MATCH, MATCH));
+        w.requestFocus();
+        w.loadUrl(url);
+    }
+
+    /** Netflix утасны хөтөч дээр апп руу шилжүүлдэг тул компьютерийн хувилбарыг хүснэ. Chrome-ийн хувилбар нь жинхэнэ. */
+    private static String desktopUa(String ua) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("Chrome/([0-9.]+)").matcher(ua);
+        return "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/"
+                + (m.find() ? m.group(1) : "117.0.0.0") + " Safari/537.36";
+    }
+
+    private void openTv(JSONObject ch) {
+        String stream = ch.optString("stream"), page = ch.optString("page");
+        if (stream.isEmpty()) {
+            openWeb("youtube", page);
+            return;
+        }
+        RadioService.stop(this);
+        showContent("tv");
+        fallbackPage = page;
+        final VideoView v = new VideoView(this);
+        video = v;
+        v.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
+            @Override public void onPrepared(MediaPlayer mp) {
+                progress.setVisibility(View.GONE);
+                if (visible || floating) mp.start();
+            }
+        });
+        v.setOnErrorListener(new MediaPlayer.OnErrorListener() {
+            @Override public boolean onError(MediaPlayer mp, int what, int extra) {
+                tvFailed(v);
+                return true;
+            }
+        });
+        v.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
+            @Override public void onCompletion(MediaPlayer mp) { tvFailed(v); }
+        });
+        stage.addView(v, 0, new FrameLayout.LayoutParams(MATCH, MATCH, Gravity.CENTER));
+        v.setVideoURI(Uri.parse(stream));
+        ui.postDelayed(new Runnable() {
+            @Override public void run() { if (video == v && !v.isPlaying() && (visible || floating)) tvFailed(v); }
+        }, 20000);
+    }
+
+    /** Шууд урсгал ажиллахгүй бол сувгийн албан ёсны хуудсыг нээнэ. */
+    private void tvFailed(final VideoView v) {
+        ui.post(new Runnable() {
+            @Override public void run() {
+                if (video != v) return;
+                String page = fallbackPage;
+                if (page == null || page.isEmpty()) {
+                    toast("Суваг нээгдсэнгүй");
+                    goHome();
+                } else {
+                    toast("Сувгийн вэб хуудсыг нээж байна");
+                    openWeb("youtube", page);
+                }
+            }
+        });
+    }
+
+    private void showFullscreen(View v, WebChromeClient.CustomViewCallback cb) {
+        if (fullscreen != null) {
+            cb.onCustomViewHidden();
+            return;
+        }
+        fullscreen = new FrameLayout(this);
+        fullscreen.setBackgroundColor(Color.BLACK);
+        fullscreen.addView(v, new FrameLayout.LayoutParams(MATCH, MATCH));
+        fullscreenCallback = cb;
+        root.addView(fullscreen, root.indexOfChild(guard), new FrameLayout.LayoutParams(MATCH, MATCH));
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);
+    }
+
+    private void hideFullscreen() {
+        if (fullscreen == null) return;
+        fullscreen.removeAllViews();
+        root.removeView(fullscreen);
+        fullscreen = null;
+        WebChromeClient.CustomViewCallback cb = fullscreenCallback;
+        fullscreenCallback = null;
+        if (cb != null) cb.onCustomViewHidden();
+        getWindow().getDecorView().setSystemUiVisibility(0);
+    }
+
+    /** "Аппаар нээх үү?" цонх гарвал "Веб дээр үзэх"-ийг нь дарж, вэбэд үлдэнэ. */
+    private void dismissAppPrompt(final WebView v) {
+        final String js =
+                "(function(){var w=['веб дээр','web version','continue on web','use web','stay in browser'];"
+                + "var a=document.querySelectorAll('a,button,div[role=button]');"
+                + "for(var i=0;i<a.length;i++){var t=(a[i].innerText||'').trim().toLowerCase();"
+                + "for(var j=0;j<w.length;j++){if(t.indexOf(w[j])>-1){a[i].click();return 1}}}return 0})()";
+        for (int delay = 300; delay <= 3000; delay += 900) {
+            ui.postDelayed(new Runnable() {
+                @Override public void run() { if (web == v) v.evaluateJavascript(js, null); }
+            }, delay);
+        }
+    }
+
+    private void key(int code) {
+        if (web == null) return;
+        web.requestFocus();
+        web.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, code));
+        web.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, code));
+    }
+
+    private boolean launch(String pkg) {
+        Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
+        if (i == null) return false;
+        startActivity(i);
+        return true;
+    }
+
+    // ---------- хөдөлгөөний хамгаалалт ----------
+
+    private boolean hasLocation() {
+        return checkPermission(Manifest.permission.ACCESS_FINE_LOCATION, android.os.Process.myPid(),
+                android.os.Process.myUid()) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void startLocation() {
+        if (!hasLocation()) return;
+        try {
+            LocationManager lm = (LocationManager) getSystemService(LOCATION_SERVICE);
+            if (lm.getAllProviders().contains(LocationManager.GPS_PROVIDER)) {
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, this);
+            }
+        } catch (SecurityException ignored) {
+        }
+    }
+
+    private final Runnable guardTimeout = new Runnable() {
+        @Override public void run() { setMoving(false); } // GPS 60 сек дуугүй (гараж, хонгил)
+    };
+
+    @Override public void onLocationChanged(Location l) {
+        lastLat = l.getLatitude();
+        lastLon = l.getLongitude();
+        if (!hasGeo) {           // нүүрний цаг агаарыг жинхэнэ байршлаар шинэчилнэ
+            hasGeo = true;
+            wxCode = -1;          // Улаанбаатарын оронд жинхэнэ байршлаар дахин татна
+            refreshWeather();
+        }
+        if (!l.hasSpeed()) return;
+        ui.removeCallbacks(guardTimeout);
+        ui.postDelayed(guardTimeout, 60000);
+        if (l.getSpeed() > Config.GUARD_ON) setMoving(true);
+        else if (l.getSpeed() < Config.GUARD_OFF) setMoving(false);
+    }
+    @Override public void onStatusChanged(String p, int s, Bundle b) {}
+    @Override public void onProviderEnabled(String p) {}
+    @Override public void onProviderDisabled(String p) {}
+
+    private void setMoving(boolean m) {
+        moving = m;
+        updateGuard();
+    }
+
+    private void updateGuard() {
+        boolean isVideo = !mode.equals("home") && !isPage(mode);
+        boolean on = moving && isVideo;
+        guard.setVisibility(on ? View.VISIBLE : View.GONE);
+        // Зураг нуугдсан ч дуу үргэлжилнэ: зарим WebView далдлагдсан видеог зогсоодог тул эргүүлж тоглуулна.
+        ui.removeCallbacks(keepPlaying);
+        if (on && web != null && (mode.equals("youtube") || mode.equals("tvweb"))) ui.post(keepPlaying);
+    }
+
+    private final Runnable keepPlaying = new Runnable() {
+        @Override public void run() {
+            if (web == null) return;
+            web.evaluateJavascript(
+                    "document.querySelectorAll('video').forEach(function(v){if(v.paused)v.play()})", null);
+            ui.postDelayed(this, 2000);
+        }
+    };
+
+    @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
+        if (code != REQ_LOCATION) return;
+        if (visible || floating) startLocation();
+        if (geoCallback != null) {
+            geoCallback.invoke(geoOrigin, hasLocation(), false);
+            geoCallback = null;
+        }
+    }
+
+    // ---------- сувгийн жагсаалт ----------
+
+    private File channelCache() { return new File(getFilesDir(), "channels.json"); }
+
+    private static String read(InputStream in) throws IOException {
+        try {
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+            return b.toString("UTF-8");
+        } finally {
+            in.close();
+        }
+    }
+
+    private static JSONObject valid(String s) throws JSONException {
+        JSONObject o = new JSONObject(s);
+        if (o.getJSONArray("tv").length() == 0 || o.getJSONArray("fm").length() == 0) throw new JSONException("empty");
+        return o;
+    }
+
+    private JSONObject channels() {
+        try {
+            return valid(read(new FileInputStream(channelCache())));
+        } catch (Exception ignored) {
+        }
+        try {
+            return valid(read(getAssets().open("channels.json")));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private JSONObject find(String kind, String id) {
+        JSONArray a = channels().optJSONArray(kind);
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o != null && id.equals(o.optString("id"))) return o;
+        }
+        return null;
+    }
+
+    private void refreshChannels() {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    byte[] raw = Updater.get(Config.CHANNELS_URL);
+                    if (raw == null) return;
+                    valid(new String(raw, "UTF-8"));
+                    File tmp = new File(getFilesDir(), "channels.part");
+                    FileOutputStream out = new FileOutputStream(tmp);
+                    try {
+                        out.write(raw);
+                    } finally {
+                        out.close();
+                    }
+                    if (tmp.renameTo(channelCache())) {
+                        ui.post(new Runnable() {
+                            @Override public void run() { pushChannels(); }
+                        });
+                    }
+                } catch (Exception ignored) {
+                    // дараагийн нээлтэд дахин оролдоно
+                }
+            }
+        }, "channels").start();
+    }
+
+    // ---------- нүүр хуудастай холбох ----------
+
+    private void js(String fn, JSONObject arg) {
+        if (!homeReady || isFinishing()) return;
+        // JSON дотор U+2028/2029 байвал JS тасардаг
+        String s = arg.toString().replace("\u2028", " ").replace("\u2029", " ");
+        home.evaluateJavascript(fn + "(" + s + ")", null);
+    }
+
+    private void pushChannels() { js("setChannels", channels()); }
+
+    /** Open-Meteo-оос цаг агаар татна. Түлхүүр шаардахгүй, үнэгүй. GPS байвал жинхэнэ байршлаар. */
+    private void refreshWeather() {
+        if (wxCode >= 0 && System.currentTimeMillis() - wxAt < 10 * 60 * 1000L) return;
+        final double la = hasGeo ? lastLat : 47.92, lo = hasGeo ? lastLon : 106.92;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    byte[] b = Updater.get("https://api.open-meteo.com/v1/forecast?latitude="
+                            + la + "&longitude=" + lo + "&current=temperature_2m,weather_code");
+                    if (b == null) return;
+                    JSONObject c = new JSONObject(new String(b, "UTF-8")).getJSONObject("current");
+                    wxTemp = (int) Math.round(c.getDouble("temperature_2m"));
+                    wxCode = c.getInt("weather_code");
+                    wxAt = System.currentTimeMillis();
+                    ui.post(new Runnable() {
+                        @Override public void run() { pushState(); }
+                    });
+                } catch (Exception ignored) {
+                }
+            }
+        }, "wx").start();
+    }
+
+    private void pushState() {
+        try {
+            js("setState", new JSONObject()
+                    .put("radio", new JSONObject().put("state", RadioService.state)
+                            .put("id", RadioService.id).put("name", RadioService.name))
+                    .put("update", new JSONObject().put("state", Updater.state).put("message", Updater.message)
+                            .put("version", Updater.newVersion).put("percent", Updater.percent))
+                    .put("netflixApp", getPackageManager().getLaunchIntentForPackage(NETFLIX) != null)
+                    .put("floating", floating)
+                    .put("wx", wxCode >= 0 ? new JSONObject().put("t", wxTemp).put("code", wxCode) : null)
+                    .put("version", Updater.versionName(this)));
+        } catch (JSONException ignored) {
+        }
+    }
+
+    /** Зөвхөн апп доторх index.html-д харагдана. Гаднын хуудсууд өөр WebView-д нээгддэг. */
+    private final class Bridge {
+        @JavascriptInterface public void open(final String what) {
+            ui.post(new Runnable() {
+                @Override public void run() {
+                    if (what.equals("youtube")) openWeb("youtube", Config.YOUTUBE);
+                    else if (what.equals("youtubetv")) openWeb("tvweb", Config.YOUTUBE_TV);
+                    else if (what.equals("maps")) openWeb("maps", Config.MAPS);
+                    else if (what.equals("zurhai")) openWeb("zurhai", "https://gogo.mn/horoscope");
+                    else if (what.equals("weather")) openWeb("weather", Config.WEATHER);
+                    else if (what.equals("valut")) openWeb("valut", Config.VALUT);
+                    else if (what.equals("games")) openGames();
+                    else if (what.equals("netflix")) openWeb("netflix", Config.NETFLIX);
+                    else if (what.equals("netflixapp")) { if (!launch(NETFLIX)) pushState(); }
+                }
+            });
+        }
+        @JavascriptInterface public void tv(final String id) {
+            ui.post(new Runnable() {
+                @Override public void run() {
+                    JSONObject c = find("tv", id);
+                    if (c != null) openTv(c);
+                }
+            });
+        }
+        @JavascriptInterface public void radio(final String id) {
+            ui.post(new Runnable() {
+                @Override public void run() {
+                    JSONObject c = find("fm", id);
+                    if (c != null) RadioService.play(MainActivity.this, id, c.optString("name"), c.optString("stream"));
+                }
+            });
+        }
+        @JavascriptInterface public void window() {
+            ui.post(new Runnable() {
+                @Override public void run() { startFloat(); }
+            });
+        }
+        @JavascriptInterface public void stopRadio() {
+            ui.post(new Runnable() {
+                @Override public void run() { RadioService.stop(MainActivity.this); }
+            });
+        }
+        @JavascriptInterface public void update() {
+            ui.post(new Runnable() {
+                @Override public void run() {
+                    if (!Updater.state.equals("ready")) {
+                        Updater.check(MainActivity.this);
+                    } else if (!Compat.canInstall(MainActivity.this)) {
+                        toast("MonDrive-д апп суулгах зөвшөөрөл өгөөд буцаж ирнэ үү");
+                        try {
+                            startActivity(new Intent("android.settings.MANAGE_UNKNOWN_APP_SOURCES",
+                                    Uri.parse("package:" + getPackageName())));
+                        } catch (Exception e) {
+                            startActivity(new Intent(Settings.ACTION_SETTINGS));
+                        }
+                    } else {
+                        Updater.install(MainActivity.this);
+                    }
+                }
+            });
+        }
+
+        // ---- Дуу тохиргоо (EQ). Эдгээр нь background thread дээр дуудагдана. ----
+        @JavascriptInterface public String eqInfo() {
+            try { return audio.info(MainActivity.this).toString(); }
+            catch (Exception e) { return "{\"ok\":false}"; }
+        }
+        @JavascriptInterface public void eqEnable(boolean on) { audio.enable(on); }
+        @JavascriptInterface public void eqBand(int i, int level) { audio.setBand(i, level); }
+        @JavascriptInterface public void eqPreset(int i) { audio.preset(i); }
+        @JavascriptInterface public void eqVocal(boolean on) { audio.vocalCut(on); }
+        @JavascriptInterface public void eqBass(int s) { audio.bass(s); }
+        @JavascriptInterface public void eqVirt(int s) { audio.virtualizer(s); }
+        @JavascriptInterface public void eqLoud(int mB) { audio.loudness(mB); }
+        @JavascriptInterface public void eqVol(int v) {
+            try {
+                ((AudioManager) getSystemService(AUDIO_SERVICE))
+                        .setStreamVolume(AudioManager.STREAM_MUSIC, v, 0);
+            } catch (Exception ignored) {}
+        }
+    }
+}

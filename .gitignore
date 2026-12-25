@@ -1,0 +1,13 @@
+build/
+dist/
+*.jks
+*.keystore
+KEY*.txt
+.gradle/
+local.properties
+.env
+.env.*
+*.p12
+*.pfx
+*.pem
+*.key

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>MonDrive гар</title>
+<style>
+:root{--bg:#10191b;--panel:#1b282b;--press:#38525a;--text:#e9eee9;--amber:#f0a83c}
+*{box-sizing:border-box;margin:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--text);font:400 16px system-ui,sans-serif;display:flex;flex-direction:column}
+#top{display:flex;align-items:center;justify-content:space-between;padding:12px 18px}
+#who{font-size:18px;font-weight:600}
+#dot{font-size:13px;color:#8aa}
+#pad{flex:1;display:flex;align-items:center;justify-content:space-between;padding:10px 24px 32px}
+.dpad{display:grid;grid-template-columns:repeat(3,72px);grid-template-rows:repeat(3,72px);gap:8px}
+.dpad button{background:var(--panel);border:0;border-radius:16px}
+.dpad button:active,.dpad button.on{background:var(--press)}
+.dpad .up{grid-area:1/2}.dpad .left{grid-area:2/1}.dpad .right{grid-area:2/3}.dpad .down{grid-area:3/2}
+.dpad .mid{grid-area:2/2;background:transparent}
+.dpad svg{width:34px;height:34px;display:block;margin:auto;stroke:var(--text);stroke-width:2.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.right{display:flex;flex-direction:column;align-items:center;gap:18px}
+.ab{display:flex;gap:20px}
+.ab button{width:92px;height:92px;border:0;border-radius:50%;font-size:34px;font-weight:700;color:#1c1405}
+.ab .a{background:var(--amber)}.ab .b{background:#e0663c;color:#fff}
+.ab button:active{filter:brightness(1.2)}
+#start{background:var(--panel);color:var(--text);border:0;border-radius:14px;padding:14px 30px;font-size:17px}
+#start:active{background:var(--press)}
+#msg{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:20px;color:#8aa}
+</style>
+</head>
+<body>
+<div id="top"><span id="who">Тоглогч</span><span id="dot">холбогдож байна…</span></div>
+<div id="pad">
+ <div class="dpad">
+  <button class="up" data-k="up"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
+  <button class="left" data-k="left"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <div class="mid"></div>
+  <button class="right" data-k="right"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  <button class="down" data-k="down"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>
+ </div>
+ <div class="right">
+  <div class="ab">
+   <button class="b" data-k="b">B</button>
+   <button class="a" data-k="a">A</button>
+  </div>
+  <button id="start" data-k="start">Эхлэх / Цэс</button>
+ </div>
+</div>
+<div id="msg" hidden></div>
+<script>
+var p=(new URLSearchParams(location.search).get('p'))||'1';
+document.getElementById('who').textContent='Тоглогч '+p;
+var keys={},alive=true;
+function send(){
+ var k=Object.keys(keys).filter(function(x){return keys[x]}).join(',');
+ fetch('/in?p='+p+'&k='+encodeURIComponent(k)).then(function(r){
+  document.getElementById('dot').textContent='● холбогдсон';document.getElementById('dot').style.color='#5ec07a';
+ }).catch(function(){document.getElementById('dot').textContent='холболт тасарсан';document.getElementById('dot').style.color='#e06b4f'});
+}
+function bind(el){
+ var k=el.getAttribute('data-k');
+ function on(e){e.preventDefault();if(keys[k])return;keys[k]=1;el.classList.add('on');send()}
+ function off(e){e.preventDefault();if(!keys[k])return;keys[k]=0;el.classList.remove('on');send()}
+ el.addEventListener('touchstart',on,{passive:false});
+ el.addEventListener('touchend',off,{passive:false});
+ el.addEventListener('touchcancel',off,{passive:false});
+ el.addEventListener('mousedown',on);el.addEventListener('mouseup',off);el.addEventListener('mouseleave',off);
+}
+Array.prototype.forEach.call(document.querySelectorAll('[data-k]'),bind);
+setInterval(send,1500); // холбогдсон хэвээр байгааг мэдэгдэх
+send();
+// дэлгэц унтрахаас сэргийлэх оролдлого
+window.addEventListener('load',function(){try{document.body.requestFullscreen&&0}catch(e){}});
+</script>
+</body>
+</html>

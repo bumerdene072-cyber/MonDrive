@@ -1,0 +1,24 @@
+{
+  "tv": [
+    {"id": "mnb", "name": "МҮОНТ", "note": "MNB", "stream": "https://live.mnb.mn/hls/mnb.stream.m3u8", "page": "https://www.mnb.mn/live?channel=mnb-1"},
+    {"id": "mm", "name": "Монголын мэдээ", "note": "MNB", "stream": "https://live.mnb.mn/hls/mn2.stream.m3u8", "page": "https://www.mnb.mn/live"},
+    {"id": "sport", "name": "MNB Sport", "note": "MNB", "stream": "https://live.mnb.mn/hls/mnb_sport.stream.m3u8", "page": "https://www.mnb.mn/live"},
+    {"id": "world", "name": "MNB World", "note": "MNB", "stream": "https://live.mnb.mn/hls/mnb_world.stream.m3u8", "page": "https://www.mnb.mn/live"},
+    {"id": "ntv", "name": "NTV", "note": "YouTube суваг", "page": "https://m.youtube.com/NTVofficial"},
+    {"id": "eagle", "name": "Eagle News", "note": "YouTube хайлт", "page": "https://m.youtube.com/results?search_query=Eagle+News+Mongolia+live"},
+    {"id": "tv5", "name": "TV5", "note": "YouTube хайлт", "page": "https://m.youtube.com/results?search_query=TV5+Mongolia+live"},
+    {"id": "tv9", "name": "TV9", "note": "YouTube хайлт", "page": "https://m.youtube.com/results?search_query=TV9+Mongolia+live"},
+    {"id": "mongoltv", "name": "Mongol TV", "note": "YouTube хайлт", "page": "https://m.youtube.com/results?search_query=Mongol+TV+live"},
+    {"id": "c1", "name": "C1", "note": "YouTube хайлт", "page": "https://m.youtube.com/results?search_query=C1+Television+Mongolia+live"}
+  ],
+  "fm": [
+    {"id": "r1", "freq": "106.0", "name": "Монголын радио", "stream": "https://live.mnb.mn/hls/radio1.stream.m3u8"},
+    {"id": "r2", "freq": "", "name": "Хөх тэнгэр", "stream": "https://live.mnb.mn/hls/radio2.stream.m3u8"},
+    {"id": "family", "freq": "104.5", "name": "Гэр бүлийн радио", "stream": "https://c2.radioboss.fm/stream/394"},
+    {"id": "xadun", "freq": "107.5", "name": "Xadun FM", "stream": "https://stream.zeno.fm/z3sbdspshrhvv"},
+    {"id": "elgen", "freq": "96.9", "name": "Элгэн нутаг", "stream": "https://a6.asurahosting.com:7210/radio.mp3"},
+    {"id": "mgl", "freq": "102.1", "name": "MGL Radio", "stream": "http://stream17.shoutcastsolutions.com:8096/;"},
+    {"id": "ehlel", "freq": "", "name": "Ehlel Radio", "stream": "https://stream.zeno.fm/c6cvywws538uv"},
+    {"id": "sons", "freq": "", "name": "Radiosons", "stream": "https://a6.asurahosting.com:7700/radio.mp3"}
+  ]
+}
