@@ -27,7 +27,7 @@ body{background:var(--bg);color:var(--text);font:400 16px system-ui,sans-serif;d
 #start{background:var(--panel);color:var(--text);border:0;border-radius:14px;padding:14px 30px;font-size:17px}
 #start:active{background:var(--press)}
 #msg{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:20px;color:#8aa}
-</style>
+.ab{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.ab button{width:56px;height:56px;font-size:22px;background:#50658a;color:white}#msg[hidden]{display:none}</style>
 </head>
 <body>
 <div id="top"><span id="who">Тоглогч</span><span id="dot">холбогдож байна…</span></div>
@@ -41,7 +41,7 @@ body{background:var(--bg);color:var(--text);font:400 16px system-ui,sans-serif;d
  </div>
  <div class="right">
   <div class="ab">
-   <button class="b" data-k="b">B</button>
+   <button data-k="x">X</button><button data-k="y">Y</button><button data-k="z">Z</button><button class="b" data-k="b">B</button><button data-k="c">C</button>
    <button class="a" data-k="a">A</button>
   </div>
   <button id="start" data-k="start">Эхлэх / Цэс</button>
@@ -68,7 +68,7 @@ function bind(el){
  el.addEventListener('mousedown',on);el.addEventListener('mouseup',off);el.addEventListener('mouseleave',off);
 }
 Array.prototype.forEach.call(document.querySelectorAll('[data-k]'),bind);
-setInterval(send,1500); // холбогдсон хэвээр байгааг мэдэгдэх
+window.addEventListener("blur",function(){keys={};send()});setInterval(send,1000); // холбогдсон хэвээр байгааг мэдэгдэх
 send();
 // дэлгэц унтрахаас сэргийлэх оролдлого
 window.addEventListener('load',function(){try{document.body.requestFullscreen&&0}catch(e){}});
