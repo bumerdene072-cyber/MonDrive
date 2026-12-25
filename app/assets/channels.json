@@ -4,341 +4,121 @@
       "id": "mnb",
       "name": "МҮОНТ",
       "note": "MNB",
-      "stream": "https://live.mnb.mn/hls/mnb.stream.m3u8",
-      "page": "https://www.mnb.mn/live?channel=mnb-1"
+      "stream": "https://live.mnb.mn/hls/mnb.stream.m3u8"
     },
     {
       "id": "mm",
       "name": "Монголын мэдээ",
       "note": "MNB",
-      "stream": "https://live.mnb.mn/hls/mn2.stream.m3u8",
-      "page": "https://www.mnb.mn/live"
+      "stream": "https://live.mnb.mn/hls/mn2.stream.m3u8"
     },
     {
       "id": "sport",
       "name": "MNB Sport",
       "note": "MNB",
-      "stream": "https://live.mnb.mn/hls/mnb_sport.stream.m3u8",
-      "page": "https://www.mnb.mn/live"
+      "stream": "https://live.mnb.mn/hls/mnb_sport.stream.m3u8"
     },
     {
       "id": "world",
       "name": "MNB World",
       "note": "MNB",
-      "stream": "https://live.mnb.mn/hls/mnb_world.stream.m3u8",
-      "page": "https://www.mnb.mn/live"
+      "stream": "https://live.mnb.mn/hls/mnb_world.stream.m3u8"
     },
     {
       "id": "ntv",
       "name": "NTV",
-      "note": "YouTube суваг",
-      "page": "https://m.youtube.com/NTVofficial"
+      "note": "HLS · эфирийн холбоос",
+      "stream": "https://cdn4.skygo.mn/live/disk1/NTVHD/HLSv3-FTA/NTVHD.m3u8"
     },
     {
       "id": "eagle",
       "name": "Eagle News",
-      "note": "YouTube хайлт",
-      "page": "https://m.youtube.com/results?search_query=Eagle+News+Mongolia+live"
+      "note": "HLS · эфирийн холбоос",
+      "stream": "https://cdn4.skygo.mn/live/disk1/Eagle/HLSv3-FTA/Eagle.m3u8"
     },
     {
       "id": "tv5",
       "name": "TV5",
-      "note": "YouTube хайлт",
-      "page": "https://m.youtube.com/results?search_query=TV5+Mongolia+live"
+      "note": "HLS · эфирийн холбоос",
+      "stream": "https://cdn4.skygo.mn/live/disk1/TV5HD/HLSv3-FTA/TV5HD.m3u8"
     },
     {
       "id": "tv9",
       "name": "TV9",
-      "note": "YouTube хайлт",
-      "page": "https://m.youtube.com/results?search_query=TV9+Mongolia+live"
+      "note": "HLS · эфирийн холбоос",
+      "stream": "https://cdn4.skygo.mn/live/disk1/TV9HD/HLSv3-FTA/TV9HD.m3u8"
     },
     {
       "id": "mongoltv",
       "name": "Mongol TV",
-      "note": "YouTube хайлт",
-      "page": "https://m.youtube.com/results?search_query=Mongol+TV+live"
+      "note": "HLS · эфирийн холбоос",
+      "stream": "https://cdn4.skygo.mn/live/disk1/Mongol_HD/HLSv3-FTA/Mongol_HD.m3u8"
     },
     {
       "id": "c1",
       "name": "C1",
-      "note": "YouTube хайлт",
-      "page": "https://m.youtube.com/results?search_query=C1+Television+Mongolia+live"
-    },
-    {
-      "id": "mnbfamily",
-      "name": "MNB Гэр бүл",
-      "note": "Албан ёсны эфирийн портал",
-      "page": "https://www.mnb.mn/live"
+      "note": "HLS · эфирийн холбоос",
+      "stream": "https://cdn4.skygo.mn/live/disk1/C1/HLSv3-FTA/C1.m3u8"
     },
     {
       "id": "mnextra0",
       "name": "MN25",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=MN25%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
+      "note": "HLS · эфирийн холбоос",
+      "stream": "https://cdn4.skygo.mn/live/disk1/MN25/HLSv3-FTA/MN25.m3u8"
     },
     {
       "id": "mnextra1",
       "name": "UBS",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=UBS%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
+      "note": "HLS · эфирийн холбоос",
+      "stream": "https://cdn4.skygo.mn/live/disk1/UBSHD/HLSv3-FTA/UBSHD.m3u8"
     },
     {
       "id": "mnextra2",
       "name": "Боловсрол ТВ",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=%D0%91%D0%BE%D0%BB%D0%BE%D0%B2%D1%81%D1%80%D0%BE%D0%BB%20%D0%A2%D0%92%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
+      "note": "HLS · эфирийн холбоос",
+      "stream": "https://cdn4.skygo.mn/live/disk1/Education/HLSv3-FTA/Education.m3u8"
     },
     {
       "id": "mnextra3",
       "name": "Central TV",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=Central%20TV%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra4",
-      "name": "TM",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=TM%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra5",
-      "name": "ETV",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=ETV%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
+      "note": "HLS · эфирийн холбоос",
+      "stream": "https://cdn4.skygo.mn/live/disk1/Ekh_Oron/HLSv3-FTA/Ekh_Oron.m3u8"
     },
     {
       "id": "mnextra6",
       "name": "SBN",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=SBN%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra7",
-      "name": "Tenger TV",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=Tenger%20TV%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
+      "note": "HLS · эфирийн холбоос",
+      "stream": "https://cdn4.skygo.mn/live/disk1/SBN/HLSv3-FTA/SBN.m3u8"
     },
     {
       "id": "mnextra8",
       "name": "STAR TV",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=STAR%20TV%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
+      "note": "HLS · эфирийн холбоос",
+      "stream": "https://cdn4.skygo.mn/live/disk1/Star/HLSv3-FTA/Star.m3u8"
     },
     {
       "id": "mnextra9",
       "name": "TV8",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=TV8%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
+      "note": "HLS · эфирийн холбоос",
+      "stream": "https://cdn4.skygo.mn/live/disk1/TV8HD/HLSv3-FTA/TV8HD.m3u8"
     },
     {
       "id": "mnextra10",
       "name": "Малчин ТВ",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=%D0%9C%D0%B0%D0%BB%D1%87%D0%B8%D0%BD%20%D0%A2%D0%92%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra11",
-      "name": "Сүлд ТВ",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=%D0%A1%D2%AF%D0%BB%D0%B4%20%D0%A2%D0%92%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra12",
-      "name": "News Channel",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=News%20Channel%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra13",
-      "name": "LIVE TV",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=LIVE%20TV%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra14",
-      "name": "National TV",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=National%20TV%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra15",
-      "name": "Өлзий ТВ",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=%D3%A8%D0%BB%D0%B7%D0%B8%D0%B9%20%D0%A2%D0%92%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra16",
-      "name": "Нийслэл ТВ",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=%D0%9D%D0%B8%D0%B9%D1%81%D0%BB%D1%8D%D0%BB%20%D0%A2%D0%92%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra17",
-      "name": "Like TV",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=Like%20TV%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra18",
-      "name": "TV6",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=TV6%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra19",
-      "name": "Cinema HD",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=Cinema%20HD%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra20",
-      "name": "Movie Max",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=Movie%20Max%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra21",
-      "name": "Movie Box",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=Movie%20Box%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra22",
-      "name": "Талын Монгол",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=%D0%A2%D0%B0%D0%BB%D1%8B%D0%BD%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra23",
-      "name": "Соён гэгээрүүлэгч",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=%D0%A1%D0%BE%D1%91%D0%BD%20%D0%B3%D1%8D%D0%B3%D1%8D%D1%8D%D1%80%D2%AF%D2%AF%D0%BB%D1%8D%D0%B3%D1%87%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra24",
-      "name": "Channel 11",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=Channel%2011%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra25",
-      "name": "Суваг 1",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=%D0%A1%D1%83%D0%B2%D0%B0%D0%B3%201%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra26",
-      "name": "Dream Box",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=Dream%20Box%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra27",
-      "name": "Хөгжим",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=%D0%A5%D3%A9%D0%B3%D0%B6%D0%B8%D0%BC%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra28",
-      "name": "Asian Box",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=Asian%20Box%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra29",
-      "name": "Seven TV",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=Seven%20TV%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra30",
-      "name": "Шууд ТВ",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=%D0%A8%D1%83%D1%83%D0%B4%20%D0%A2%D0%92%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra31",
-      "name": "Global TV",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=Global%20TV%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra32",
-      "name": "TV4",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=TV4%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
+      "note": "HLS · эфирийн холбоос",
+      "stream": "https://cdn4.skygo.mn/live/disk1/Malchin/HLSv3-FTA/Malchin.m3u8"
     },
     {
       "id": "mnextra33",
       "name": "MNC",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=MNC%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
+      "note": "HLS · эфирийн холбоос",
+      "stream": "https://cdn4.skygo.mn/live/disk1/MNCTV/HLSv3-FTA/MNCTV.m3u8"
     },
     {
       "id": "mnextra34",
       "name": "MONPLUS",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=MONPLUS%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra35",
-      "name": "Documentary Box",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=Documentary%20Box%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra36",
-      "name": "GTV",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=GTV%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra37",
-      "name": "Mass TV",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=Mass%20TV%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra38",
-      "name": "ONTV",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=ONTV%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra39",
-      "name": "Auto TV",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=Auto%20TV%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra40",
-      "name": "MNBA Sports",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=MNBA%20Sports%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra41",
-      "name": "OTV",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=OTV%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra42",
-      "name": "Их Засаг",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=%D0%98%D1%85%20%D0%97%D0%B0%D1%81%D0%B0%D0%B3%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra43",
-      "name": "Буян ТВ",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=%D0%91%D1%83%D1%8F%D0%BD%20%D0%A2%D0%92%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
-    },
-    {
-      "id": "mnextra44",
-      "name": "Bloomberg TV Mongolia",
-      "note": "YouTube хайлт (шууд эфир баталгаажаагүй)",
-      "page": "https://m.youtube.com/results?search_query=Bloomberg%20TV%20Mongolia%20%D0%9C%D0%BE%D0%BD%D0%B3%D0%BE%D0%BB%20%D1%88%D1%83%D1%83%D0%B4%20%D1%8D%D1%84%D0%B8%D1%80"
+      "note": "HLS · эфирийн холбоос",
+      "stream": "https://cdn4.skygo.mn/live/disk1/MNplus91/HLSv3-FTA/MNplus91.m3u8"
     }
   ],
   "fm": [
