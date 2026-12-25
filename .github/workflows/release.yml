@@ -1,0 +1,54 @@
+name: Build MonDrive APK
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'app/assets/channels.json']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Android build dependencies
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q aapt apksigner zipalign dalvik-exchange android-sdk-platform-23 default-jdk-headless
+      - name: Prepare signing
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+        shell: bash
+        run: |
+          if [[ -n "$KEYSTORE_B64" && -n "$KEYSTORE_PASS" ]]; then
+            printf %s "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/mondrive.jks"
+            echo "KEYSTORE_PASS=$KEYSTORE_PASS" >> "$GITHUB_ENV"
+            echo "HAS_RELEASE_KEY=true" >> "$GITHUB_ENV"
+          else
+            echo "No signing secrets; creating temporary test signing key. This APK cannot reliably update prior installs."
+            keytool -genkeypair -noprompt -storetype PKCS12 -keystore "$RUNNER_TEMP/mondrive.jks" -alias mondrive -keyalg RSA -keysize 3072 -validity 3650 -storepass android -keypass android -dname "CN=MonDrive Test"
+            echo "KEYSTORE_PASS=android" >> "$GITHUB_ENV"
+            echo "HAS_RELEASE_KEY=false" >> "$GITHUB_ENV"
+          fi
+          echo "KEYSTORE=$RUNNER_TEMP/mondrive.jks" >> "$GITHUB_ENV"
+      - name: Build APK
+        run: |
+          chmod +x build.sh
+          export VERSION_CODE=$((200 + GITHUB_RUN_NUMBER))
+          export VERSION_NAME="1.2.${GITHUB_RUN_NUMBER}"
+          ./build.sh
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MonDrive-APK
+          path: |
+            dist/MonDrive.apk
+            dist/version.json
+      - name: Publish stable release (requires signing secrets)
+        if: env.HAS_RELEASE_KEY == 'true' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION_NAME" dist/MonDrive.apk dist/version.json --title "MonDrive $VERSION_NAME" --notes "Автомат угсралт"
