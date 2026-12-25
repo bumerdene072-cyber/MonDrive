@@ -675,10 +675,17 @@ public class MainActivity extends Activity implements LocationListener {
             @Override public void onPageFinished(WebView v, String u) {
                 progress.setVisibility(View.GONE);
                 if (m.equals("maps")) dismissAppPrompt(v);
-                if (m.equals("zurhai")) v.evaluateJavascript("(function(){function fix(){if(document.getElementById('mn-horo-css'))return;var h=document.querySelector('h1,h2');if(!h||getComputedStyle(h).fontFamily.indexOf('Times')<0&&document.styleSheets.length>0){var links=document.querySelectorAll('link[rel=stylesheet]'),ok=false;for(var i=0;i<links.length;i++){if(links[i].sheet)ok=true}if(ok)return;}var st=document.createElement('style');st.id='mn-horo-css';st.textContent='*{box-sizing:border-box}body{margin:0;padding:16px;background:#f4f7fa;color:#172b36;font:16px Arial,sans-serif;line-height:1.65;overflow-wrap:break-word}h1,h2,h3{line-height:1.3;color:#123d55;margin:18px 0 10px}button{background:#fff;color:#123d55;border:1px solid #c6d6df;border-radius:8px;padding:8px;margin:3px;font:inherit}a{color:#176b91}img,svg{max-width:100%;height:auto}ul{padding-left:22px}p{margin:10px 0}table{width:100%;border-collapse:collapse}td,th{padding:5px;border:1px solid #dbe5ea}input{max-width:100%}';document.head.appendChild(st)}setTimeout(fix,1200);setTimeout(fix,4000)})()", null);
-                if (m.equals("zurhai")) v.evaluateJavascript("(function(){return JSON.stringify({styles:document.styleSheets.length,images:document.images.length})})()", new android.webkit.ValueCallback<String>() {
-                    @Override public void onReceiveValue(String result) { android.util.Log.i("MonDriveHoroscope", result); }
-                });
+                if (m.equals("zurhai") || m.equals("weather") || m.equals("valut")) {
+                    String host = Uri.parse(u).getHost();
+                    if (host != null && (host.equalsIgnoreCase("gogo.mn") || host.toLowerCase(java.util.Locale.ROOT).endsWith(".gogo.mn"))) {
+                        try (InputStream in = getAssets().open("gogo-compat.js")) {
+                            ByteArrayOutputStream out = new ByteArrayOutputStream();
+                            byte[] buf = new byte[4096]; int n;
+                            while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+                            v.evaluateJavascript(out.toString("UTF-8"), null);
+                        } catch (IOException e) { android.util.Log.w("MonDriveGoGo", "CSS compatibility", e); }
+                    }
+                }
                 if (m.equals("spotify")) {
                     CookieManager.getInstance().flush();
                     v.evaluateJavascript("(function(){if(location.hostname!=='open.spotify.com')return 'skip';return JSON.stringify({eme:!!navigator.requestMediaKeySystemAccess,media:!!window.MediaSource})})()", new android.webkit.ValueCallback<String>() {
