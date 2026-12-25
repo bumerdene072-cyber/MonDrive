@@ -12,7 +12,7 @@ final class Config {
     static final String YOUTUBE_TV = "https://www.youtube.com/tv";
     static final String YOUTUBE_TV_UA =
             "Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/94.0.4606.128 Safari/537.36 WebAppManager";
-    static final String NETFLIX = "https://popcornmovies.st/"; // нэвтрээгүй бол нэвтрэх хуудас руу шилжинэ
+    static final String NETFLIX = "https://catflix.mov/"; // нэвтрээгүй бол нэвтрэх хуудас руу шилжинэ
     // /data=!5m1!1e1 нь замын түгжрэлийн давхаргыг асаана.
     static final String WEATHER = "https://gogo.mn/weather";
     static final String VALUT = "https://gogo.mn/exchange";
