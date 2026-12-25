@@ -633,6 +633,13 @@ public class MainActivity extends Activity implements LocationListener {
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
         s.setAllowFileAccess(false);
+        if (m.equals("netflix")) {
+            s.setSupportZoom(true);
+            s.setBuiltInZoomControls(true);
+            s.setDisplayZoomControls(false);
+            s.setTextZoom(100);
+            w.setInitialScale(0);
+        }
         if (m.equals("zurhai")) {
             s.setTextZoom(100);
             s.setSupportZoom(true);
@@ -675,6 +682,12 @@ public class MainActivity extends Activity implements LocationListener {
             @Override public void onPageFinished(WebView v, String u) {
                 progress.setVisibility(View.GONE);
                 if (m.equals("maps")) dismissAppPrompt(v);
+                if (m.equals("netflix")) {
+                    String host = Uri.parse(u).getHost();
+                    if (host != null && (host.equalsIgnoreCase("catflix.mov") || host.toLowerCase(java.util.Locale.ROOT).endsWith(".catflix.mov"))) {
+                        v.evaluateJavascript("(function(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m)}m.content='width=1100, minimum-scale=0.25, maximum-scale=5, user-scalable=yes';})()", null);
+                    }
+                }
                 if (m.equals("zurhai") || m.equals("weather") || m.equals("valut")) {
                     String host = Uri.parse(u).getHost();
                     if (host != null && (host.equalsIgnoreCase("gogo.mn") || host.toLowerCase(java.util.Locale.ROOT).endsWith(".gogo.mn"))) {
