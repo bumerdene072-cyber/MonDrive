@@ -102,7 +102,7 @@ class GameServer {
             } else if (path.equals("/in")) {
                 Map<String, String> q = parseQuery(query);
                 String p = q.get("p");
-                if (p != null && (p.equals("1") || p.equals("2"))) {
+                if (p != null && p.matches("[1-4]")) {
                     String k = q.get("k");
                     synchronized (keys) {
                         keys.put(p, k == null ? "" : k);
@@ -126,19 +126,28 @@ class GameServer {
         StringBuilder b = new StringBuilder();
         b.append("{\"ip\":\"").append(lanIp()).append("\",\"port\":").append(port);
         long now = System.currentTimeMillis();
-        boolean p1, p2;
+        b.append(",\"players\":{");
         synchronized (keys) {
-            Long a = seen.get("1"), c = seen.get("2");
-            p1 = a != null && now - a < 6000;
-            p2 = c != null && now - c < 6000;
+            for (int i=1;i<=4;i++) {
+                if(i>1)b.append(',');
+                Long a=seen.get(String.valueOf(i));
+                b.append('"').append(i).append("\":").append(a!=null && now-a<6000);
+            }
         }
-        b.append(",\"players\":{\"1\":").append(p1).append(",\"2\":").append(p2).append("}}");
+        b.append("}}");
         return b.toString();
     }
 
     private String inputs() {
         synchronized (keys) {
-            return "{\"1\":" + arr(keys.get("1")) + ",\"2\":" + arr(keys.get("2")) + "}";
+            StringBuilder b=new StringBuilder("{");
+            for(int i=1;i<=4;i++){
+                if(i>1)b.append(',');
+                String p=String.valueOf(i);
+                Long a=seen.get(p);
+                b.append('"').append(p).append("\":").append(arr(a!=null && System.currentTimeMillis()-a<3000 ? keys.get(p):null));
+            }
+            return b.append('}').toString();
         }
     }
 
