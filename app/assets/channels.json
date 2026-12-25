@@ -123,16 +123,22 @@
   ],
   "fm": [
     {
-      "id": "r1",
-      "freq": "106.0",
-      "name": "Монголын радио",
-      "stream": "https://live.mnb.mn/hls/radio1.stream.m3u8"
+      "id": "elgen",
+      "freq": "96.9",
+      "name": "Элгэн нутаг",
+      "stream": "https://a6.asurahosting.com:7210/radio.mp3"
     },
     {
-      "id": "r2",
-      "freq": "",
-      "name": "Хөх тэнгэр",
-      "stream": "https://live.mnb.mn/hls/radio2.stream.m3u8"
+      "id": "p3",
+      "freq": "100.9",
+      "name": "P3 радио",
+      "stream": "https://live.mnb.mn/hls/radio3.stream.m3u8"
+    },
+    {
+      "id": "mgl",
+      "freq": "102.1",
+      "name": "MGL Radio",
+      "stream": "http://stream17.shoutcastsolutions.com:8096/;"
     },
     {
       "id": "family",
@@ -141,22 +147,22 @@
       "stream": "https://c2.radioboss.fm/stream/394"
     },
     {
+      "id": "r1",
+      "freq": "106.0",
+      "name": "Монголын радио",
+      "stream": "https://live.mnb.mn/hls/radio1.stream.m3u8"
+    },
+    {
       "id": "xadun",
       "freq": "107.5",
       "name": "Xadun FM",
       "stream": "https://stream.zeno.fm/z3sbdspshrhvv"
     },
     {
-      "id": "elgen",
-      "freq": "96.9",
-      "name": "Элгэн нутаг",
-      "stream": "https://a6.asurahosting.com:7210/radio.mp3"
-    },
-    {
-      "id": "mgl",
-      "freq": "102.1",
-      "name": "MGL Radio",
-      "stream": "http://stream17.shoutcastsolutions.com:8096/;"
+      "id": "r2",
+      "freq": "",
+      "name": "Хөх тэнгэр",
+      "stream": "https://live.mnb.mn/hls/radio2.stream.m3u8"
     },
     {
       "id": "ehlel",
