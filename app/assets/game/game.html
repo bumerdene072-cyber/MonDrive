@@ -32,7 +32,7 @@ canvas{display:block;width:100%;height:100%}
 #over{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(6,11,12,.72);text-align:center}
 #over h2{font-size:40px;font-weight:700;margin-bottom:10px}
 #over p{color:var(--dim);font-size:20px}
-</style>
+.qrs{gap:8px}.qr{min-width:0;flex:1;padding:8px}.qr .box{width:100%;height:auto;aspect-ratio:1;max-width:130px}.qr .pl,.qr .st{font-size:12px}#lobby{padding:12px}.games{min-height:0;flex:1}</style>
 </head>
 <body>
 <div id="lobby">
@@ -41,6 +41,8 @@ canvas{display:block;width:100%;height:100%}
  <div class="qrs">
   <div class="qr"><span class="pl p1">Тоглогч 1</span><div class="box" id="q1"></div><span class="st" id="s1">Хүлээж байна</span></div>
   <div class="qr"><span class="pl p2">Тоглогч 2</span><div class="box" id="q2"></div><span class="st" id="s2">Хүлээж байна</span></div>
+  <div class="qr"><span class="pl">Тоглогч 3</span><div class="box" id="q3"></div><span class="st" id="s3">Хүлээж байна</span></div>
+  <div class="qr"><span class="pl">Тоглогч 4</span><div class="box" id="q4"></div><span class="st" id="s4">Хүлээж байна</span></div>
  </div>
  <div class="net">Wi-Fi хаяг: <b id="addr">…</b></div>
  <div class="games" id="games"></div>
@@ -50,13 +52,13 @@ canvas{display:block;width:100%;height:100%}
 <script src="qrcode.js"></script>
 <script>
 var $=function(i){return document.getElementById(i)};
-var IN={1:{},2:{}}, base='';
+var IN={1:{},2:{},3:{},4:{}}, base='';
 function held(p,k){return !!(IN[p]&&IN[p][k])}
 
 // ---- сервертэй холбоо ----
 function poll(){
  fetch('/inputs').then(function(r){return r.json()}).then(function(d){
-  IN={1:toSet(d['1']),2:toSet(d['2'])};
+  IN={1:toSet(d['1']),2:toSet(d['2']),3:toSet(d['3']),4:toSet(d['4'])};
  }).catch(function(){});
 }
 function toSet(a){var o={};(a||[]).forEach(function(k){o[k]=1});return o}
@@ -66,9 +68,9 @@ function info(){
  fetch('/info').then(function(r){return r.json()}).then(function(d){
   base='http://'+d.ip+':'+d.port+'/';
   $('addr').textContent=d.ip+':'+d.port;
-  qr('q1',base+'pad.html?p=1');qr('q2',base+'pad.html?p=2');
+  for(var i=1;i<=4;i++)qr('q'+i,base+'pad.html?p='+i);
   var c=d.players||{};
-  mark('s1',c['1']);mark('s2',c['2']);
+  for(var i=1;i<=4;i++)mark('s'+i,c[i]);
  }).catch(function(){setTimeout(info,1500)});
 }
 function mark(id,on){var e=$(id);e.textContent=on?'● Холбогдсон':'Хүлээж байна';e.className='st'+(on?' ok':'')}
