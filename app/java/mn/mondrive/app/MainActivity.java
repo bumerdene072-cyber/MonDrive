@@ -834,14 +834,32 @@ public class MainActivity extends Activity implements LocationListener {
     }
 
     private void openSpotify() {
+        try { if (launch("com.spotify.music")) return; } catch (Exception ignored) {}
+        if (floating) { toast("Spotify апп суулгах эсвэл үндсэн цонхоор Chrome нээнэ үү"); }
+        else {
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("Spotify")
+                .setMessage("Дотоод WebView Spotify DRM дэмжихгүй байж болно. Албан ёсны апп эсвэл дэмжигдсэн браузер ашиглана уу.")
+                .setPositiveButton("Spotify суулгах", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int which) {
+                        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.spotify.music"))); }
+                        catch (Exception e) { openSpotifyUrl("https://www.spotify.com/download/android/"); }
+                    }
+                })
+                .setNeutralButton("Браузер", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int which) { openSpotifyUrl("https://open.spotify.com/"); }
+                }).setNegativeButton("Буцах", null).show();
+        }
+    }
+
+    private void openSpotifyUrl(String url) {
         try {
-            if (launch("com.spotify.music")) return;
-            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://open.spotify.com/"));
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
             i.setPackage("com.android.chrome");
             startActivity(i);
         } catch (Exception e) {
-            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://open.spotify.com/"))); }
-            catch (Exception ignored) { toast("Spotify апп эсвэл Chrome суулгана уу"); }
+            try { startActivity(Intent.createChooser(new Intent(Intent.ACTION_VIEW, Uri.parse(url)), "Браузер сонгох")); }
+            catch (Exception ignored) { toast("Дэмжигдсэн браузер олдсонгүй"); }
         }
     }
 
