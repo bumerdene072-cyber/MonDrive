@@ -637,7 +637,11 @@ public class MainActivity extends Activity implements LocationListener {
         if (m.equals("tvweb")) s.setUserAgentString(Config.YOUTUBE_TV_UA);
         // Netflix, Maps-д компьютерийн хувилбар: "аппаар нээх үү?" цонх гарахгүй.
         if (m.equals("netflix") || m.equals("maps")) s.setUserAgentString(desktopUa(s.getUserAgentString()));
-        if (m.equals("spotify")) s.setUserAgentString(desktopUa(s.getUserAgentString()).replace("X11; Linux x86_64", "Windows NT 10.0; Win64; x64"));
+        if (m.equals("spotify")) {
+            s.setUserAgentString(desktopUa(s.getUserAgentString()).replace("X11; Linux x86_64", "Windows NT 10.0; Win64; x64"));
+            w.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        }
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(w, true);
         w.setWebViewClient(new WebViewClient() {
@@ -663,6 +667,15 @@ public class MainActivity extends Activity implements LocationListener {
             @Override public void onPageFinished(WebView v, String u) {
                 progress.setVisibility(View.GONE);
                 if (m.equals("maps")) dismissAppPrompt(v);
+                if (m.equals("spotify")) {
+                    CookieManager.getInstance().flush();
+                    v.evaluateJavascript("(function(){if(location.hostname!=='open.spotify.com')return 'skip';return JSON.stringify({eme:!!navigator.requestMediaKeySystemAccess,media:!!window.MediaSource})})()", new android.webkit.ValueCallback<String>() {
+                        @Override public void onReceiveValue(String result) {
+                            android.util.Log.i("MonDriveSpotify", "Web player capabilities: " + result);
+                            if (result != null && (result.contains("eme\\\":false") || result.contains("media\\\":false"))) toast("Spotify: WebView DRM / media дэмжлэг дутуу байж болзошгүй");
+                        }
+                    });
+                }
                 if (m.equals("youtube") || m.equals("tvweb")) v.evaluateJavascript(CAPTION_JS, null);
             }
         });
