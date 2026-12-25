@@ -582,6 +582,15 @@ public class MainActivity extends Activity implements LocationListener {
         return m.equals("maps") || m.equals("zurhai") || m.equals("weather") || m.equals("valut");
     }
 
+    private android.webkit.ValueCallback<Uri[]> gameFileCallback;
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == 8192 && gameFileCallback != null) {
+            gameFileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
+            gameFileCallback = null;
+        }
+    }
+
     private void openGames() {
         if (gameServer == null || !gameServer.start()) {
             toast("Тоглоомын сервер эхэлж чадсангүй");
@@ -683,6 +692,14 @@ public class MainActivity extends Activity implements LocationListener {
             }
         });
         w.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onShowFileChooser(WebView v, android.webkit.ValueCallback<Uri[]> cb, FileChooserParams params) {
+                if (!m.equals("game") || floating) return false;
+                if (gameFileCallback != null) gameFileCallback.onReceiveValue(null);
+                gameFileCallback = cb;
+                try { startActivityForResult(params.createIntent(), 8192); }
+                catch (Exception e) { gameFileCallback.onReceiveValue(null); gameFileCallback = null; }
+                return true;
+            }
             @Override public void onProgressChanged(WebView v, int p) { if (p > 70) progress.setVisibility(View.GONE); }
             @Override public void onShowCustomView(View v, CustomViewCallback cb) { showFullscreen(v, cb); }
             @Override public void onHideCustomView() { hideFullscreen(); }
