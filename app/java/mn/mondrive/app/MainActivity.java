@@ -635,7 +635,7 @@ public class MainActivity extends Activity implements LocationListener {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         if (m.equals("tvweb")) s.setUserAgentString(Config.YOUTUBE_TV_UA);
         // Netflix, Maps-д компьютерийн хувилбар: "аппаар нээх үү?" цонх гарахгүй.
-        if (m.equals("maps")) s.setUserAgentString(desktopUa(s.getUserAgentString()));
+        if (m.equals("netflix") || m.equals("maps")) s.setUserAgentString(desktopUa(s.getUserAgentString()));
         if (m.equals("spotify")) {
             s.setUserAgentString(desktopUa(s.getUserAgentString()).replace("X11; Linux x86_64", "Windows NT 10.0; Win64; x64"));
             w.setLayerType(View.LAYER_TYPE_HARDWARE, null);
@@ -666,7 +666,7 @@ public class MainActivity extends Activity implements LocationListener {
             @Override public void onPageFinished(WebView v, String u) {
                 progress.setVisibility(View.GONE);
                 if (m.equals("maps")) dismissAppPrompt(v);
-                if (m.equals("netflix")) v.evaluateJavascript("(function(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m)}m.content='width=device-width, initial-scale=1';})()", null);
+                if (m.equals("netflix")) v.evaluateJavascript("(function(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m)}m.content='width=1280';})()", null);
                 if (m.equals("zurhai")) v.evaluateJavascript("(function(){return JSON.stringify({styles:document.styleSheets.length,images:document.images.length})})()", new android.webkit.ValueCallback<String>() {
                     @Override public void onReceiveValue(String result) { android.util.Log.i("MonDriveHoroscope", result); }
                 });
