@@ -21,7 +21,22 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Install Android build dependencies
-        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="$RUNNER_TEMP/mondrive-sdk"
+          mkdir -p "$sdk/platforms" "$sdk/build-tools"
+          cd "$sdk"
+          curl --fail --silent --show-error --location --retry 3 --max-time 180 https://dl.google.com/android/repository/build-tools_r34-linux.zip -o build-tools.zip
+          curl --fail --silent --show-error --location --retry 3 --max-time 180 https://dl.google.com/android/repository/platform-34-ext7_r03.zip -o platform.zip
+          sha256sum -c <<'SUMS'
+          e858c4b60069d0431051b225d384413b1643e1289b00a4825aed347f25bd510f  build-tools.zip
+          16fdb74c55e59ae3ef52def135aec713508467bd56d7dabcd8c9be31fa8b20f3  platform.zip
+          SUMS
+          unzip -q build-tools.zip -d build-tools
+          mv build-tools/android-14 build-tools/34.0.0
+          unzip -q platform.zip -d platforms
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
       - name: Build and verify APK
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
