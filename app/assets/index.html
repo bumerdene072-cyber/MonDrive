@@ -170,6 +170,48 @@ header{min-height:48px;margin-bottom:12px;flex-shrink:0;gap:8px}
 #home .tile{flex-direction:row;align-items:center;justify-content:flex-start;gap:8px}#home .tile span{font-size:11px}#home .tile svg,#home .yt .tv svg{width:30px;height:30px}#home .tile b,#home .yt .tv b{font-size:16px}
 }
 
+
+/* Responsive dashboard for narrow floating windows, including square viewports. */
+@media (max-width:800px), (max-height:420px){
+#app{padding:8px 12px;overflow:hidden}
+header{min-height:0;margin-bottom:8px;flex:none;gap:6px}
+#hHome{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+#hHome[hidden]{display:none!important}
+.clock{font-size:30px;line-height:1}.date{font-size:11px;margin:0;max-width:none}
+.wx{margin:0;padding-left:5px}.wx .wi,.wx .wt{font-size:16px}.wx .wc{display:none}
+.zur{flex:0 0 88px;width:88px;height:30px;min-height:30px;padding:2px;margin:0;text-align:center;font-size:11px;border-radius:9px}
+.acts{flex:none;gap:4px}#upd,#win{height:32px;min-height:32px;font-size:11px;padding:0 5px;margin:0}
+main{flex:1;min-height:0;overflow:hidden}
+#home{height:100%;padding:0;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:7px;overflow:hidden}
+#home .yt,#home .map{grid-column:span 3}
+#home .w2,#home .w2.half,#home .fm{grid-column:span 2}
+#home .gm{grid-column:span 6}
+#home .tile{padding:5px 8px;min-width:0;min-height:0;flex-direction:row;align-items:center;justify-content:flex-start;gap:6px;border-radius:12px}
+#home .tile>div{min-width:0}
+#home .tile svg,#home .yt .tv svg{width:26px;height:26px;padding:4px;flex:none}
+#home .tile b,#home .yt .tv b,#home .pair .side b{font-size:14px;line-height:1.1;overflow-wrap:break-word}
+#home .tile span{font-size:10px;line-height:1.15;display:block}
+#home .yt .tv{flex:0 0 38%;margin-left:4px}
+#home .yt .tile{padding:5px;gap:4px}
+#home .gm svg{margin:0}
+#eqBtn{position:static;align-self:flex-start;flex:none;margin-top:6px;height:30px;min-height:30px;font-size:12px;padding:0 12px}
+#bar{flex:none;min-height:36px;margin-top:5px;padding:3px 6px}#stop{height:30px;font-size:12px}
+}
+@media(max-width:600px){
+#home{grid-template-rows:repeat(4,minmax(0,1fr))}
+#home .yt{grid-column:span 6}#home .map{grid-column:span 6}
+#home .tile b,#home .yt .tv b{font-size:13px}
+#home .tile span{display:none}
+#home .gm span{display:block}
+}
+@media(max-height:300px){
+#home .tile span,#home .gm span{display:none}
+#home .tile svg,#home .yt .tv svg{width:20px;height:20px;padding:2px}
+#home .tile b,#home .yt .tv b{font-size:11px}
+#home .tile{padding:2px 4px;gap:3px}#home{gap:4px}
+#eqBtn{height:22px;min-height:22px;margin-top:3px}
+}
+
 </style>
 </head>
 <body>
