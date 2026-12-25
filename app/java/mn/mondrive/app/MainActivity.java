@@ -72,16 +72,7 @@ public class MainActivity extends Activity implements LocationListener {
     // YouTube бичлэг бүрийн хадмалыг автоматаар монгол руу орчуулна (тоглуулагчийн дотоод API).
     // Хадмалгүй бичлэгийг орчуулах боломжгүй. Бичлэг солигдох бүрт дахин тохируулна.
     private static final String CAPTION_JS =
-            "(function(){if(window.__mnCC)return;window.__mnCC=1;"
-            + "function P(){return document.querySelector('#movie_player')||document.querySelector('.html5-video-player')}"
-            + "setInterval(function(){try{var p=P();if(!p||!p.getOption||!p.setOption)return;"
-            + "var c=p.getOption('captions','track')||{};"
-            + "if(((c.translationLanguage||{}).languageCode)==='mn')return;"
-            + "var t=p.getOption('captions','tracklist',{includeAsr:true});"
-            + "if(!t){p.loadModule('captions');return}if(!t.length)return;"
-            + "if(!c.languageCode)p.setOption('captions','track',t[0]);"
-            + "p.setOption('captions','track',{translationLanguage:{languageCode:'mn'}});"
-            + "}catch(e){}},1500)})()";
+            "(function(){if(window.__mnCCv2)return;window.__mnCCv2=1;var last='',attempt=0;function tick(){try{var p=document.querySelector('#movie_player')||document.querySelector('.html5-video-player');if(!p||!p.getOption||!p.setOption)return;var d=p.getVideoData?p.getVideoData():{},id=d.video_id||location.href;if(id!==last){last=id;attempt=0}var c=p.getOption('captions','track')||{};if(c.languageCode==='mn'||(c.translationLanguage||{}).languageCode==='mn')return;var t=p.getOption('captions','tracklist',{includeAsr:true})||[];if(!t.length){if(p.loadModule)p.loadModule('captions');return}var native=t.filter(function(x){return x.languageCode==='mn'})[0];var base=native||t.filter(function(x){return x.languageCode===c.languageCode&&x.kind===c.kind})[0]||t.filter(function(x){return x.isTranslatable!==false})[0];if(!base)return;var target={};Object.keys(base).forEach(function(k){target[k]=base[k]});if(!native)target.translationLanguage={languageCode:'mn',languageName:'Mongolian'};p.setOption('captions','track',target);attempt++;}catch(e){}}setInterval(tick,1800);document.addEventListener('yt-navigate-finish',function(){last='';setTimeout(tick,700)});tick()})()";
 
     private final Handler ui = new Handler(Looper.getMainLooper());
 
