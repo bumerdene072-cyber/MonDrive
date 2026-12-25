@@ -1,0 +1,14 @@
+<!doctype html><html lang="mn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MonDrive Retro</title><style>body{margin:0;background:#10191b;color:#fff;font:16px Arial}header{padding:12px}button,input{margin:6px;padding:10px}#game{width:100%;height:70vh}#status{padding:8px;color:#f0a83c}</style><header><button onclick="location.href='game.html'">Буцах</button><b id="title"></b><p>Өөрийн зөвшөөрөлтэй ROM / дискний файлыг сонгоно уу. Эхний ачаалалд интернэт шаардлагатай.</p><input id="rom" type="file"><button id="start">Тоглох</button><div id="status"></div></header><div id="game"></div><script>
+var core=location.search.indexOf('core=psx')>=0?'psx':'segaMD';
+document.getElementById('title').textContent=core==='psx'?'PlayStation 1':'SEGA Mega Drive';
+var statusEl=document.getElementById('status'),prev={},busy=false;
+document.getElementById('start').onclick=function(){
+var f=document.getElementById('rom').files[0];if(!f){statusEl.textContent='Файл сонгоно уу';return}
+if(!window.WebAssembly){statusEl.textContent='Энэ WebView WebAssembly дэмжихгүй. Android System WebView шинэчилнэ үү.';return}
+this.disabled=true;window.EJS_player='#game';window.EJS_core=core;window.EJS_gameUrl=URL.createObjectURL(f);window.EJS_gameName=f.name;window.EJS_pathtodata='https://cdn.emulatorjs.org/stable/data/';window.EJS_startOnLoaded=true;window.EJS_threads=false;
+window.EJS_onGameStart=function(){statusEl.textContent='Тоглоом эхэлсэн. QR удирдлага туршилтын горим.'};
+var sc=document.createElement('script');sc.src=window.EJS_pathtodata+'loader.js';sc.onerror=function(){statusEl.textContent='Эмулятор ачаалагдсангүй. Интернэт шалгана уу.';document.getElementById('start').disabled=false};document.head.appendChild(sc);statusEl.textContent='Эмулятор ачаалж байна...';
+};
+var map={up:4,down:5,left:6,right:7,start:3,select:2,a:8,b:0,c:9,x:1,y:10,z:11,l:10,r:11};
+setInterval(function(){if(busy)return;var em=window.EJS_emulator,gm=em&&em.gameManager;if(!gm||typeof gm.simulateInput!=='function')return;busy=true;fetch('/inputs').then(function(r){return r.json()}).then(function(d){for(var p=1;p<=4;p++){var keys=d[p]||[];Object.keys(map).forEach(function(k){var id=p+':'+k,v=keys.indexOf(k)>=0?1:0;if(prev[id]!==v){gm.simulateInput(p-1,map[k],v);prev[id]=v}})}}).catch(function(){}).then(function(){busy=false})},50);
+</script></html>
