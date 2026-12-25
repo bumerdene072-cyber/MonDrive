@@ -637,11 +637,13 @@ public class MainActivity extends Activity implements LocationListener {
         if (m.equals("tvweb")) s.setUserAgentString(Config.YOUTUBE_TV_UA);
         // Netflix, Maps-д компьютерийн хувилбар: "аппаар нээх үү?" цонх гарахгүй.
         if (m.equals("netflix") || m.equals("maps")) s.setUserAgentString(desktopUa(s.getUserAgentString()));
+        if (m.equals("spotify")) s.setUserAgentString(desktopUa(s.getUserAgentString()).replace("X11; Linux x86_64", "Windows NT 10.0; Win64; x64"));
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(w, true);
         w.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, String u) {
                 // "Аппыг суулга/нээх" рүү үсрэхээс сэргийлнэ. Бүх зүйл вэбэд үлдэнэ.
+                if (m.equals("spotify") && !(u.startsWith("https://") || u.startsWith("http://"))) return true;
                 if (u.startsWith("market:") || u.contains("play.google.com")) return true;
                 // Газрын зургийн жолоодлого апп руу үсрэхгүй, вэбэд үлдэнэ.
                 if (u.startsWith("geo:") || u.startsWith("google.navigation:") || u.startsWith("comgooglemaps:")) {
@@ -1020,6 +1022,7 @@ public class MainActivity extends Activity implements LocationListener {
                     if (what.equals("youtube")) openWeb("youtube", Config.YOUTUBE);
                     else if (what.equals("youtubetv")) openWeb("tvweb", Config.YOUTUBE_TV);
                     else if (what.equals("maps")) openWeb("maps", Config.MAPS);
+                    else if (what.equals("spotify")) openWeb("spotify", "https://open.spotify.com/");
                     else if (what.equals("zurhai")) openWeb("zurhai", "https://gogo.mn/horoscope");
                     else if (what.equals("weather")) openWeb("weather", Config.WEATHER);
                     else if (what.equals("valut")) openWeb("valut", Config.VALUT);
