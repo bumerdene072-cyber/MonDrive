@@ -624,10 +624,18 @@ public class MainActivity extends Activity implements LocationListener {
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
         s.setAllowFileAccess(false);
+        if (m.equals("netflix") || m.equals("zurhai")) {
+            s.setTextZoom(100);
+            s.setSupportZoom(true);
+            s.setBuiltInZoomControls(true);
+            s.setDisplayZoomControls(false);
+            s.setCacheMode(WebSettings.LOAD_DEFAULT);
+            w.setInitialScale(0);
+        }
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         if (m.equals("tvweb")) s.setUserAgentString(Config.YOUTUBE_TV_UA);
         // Netflix, Maps-д компьютерийн хувилбар: "аппаар нээх үү?" цонх гарахгүй.
-        if (m.equals("netflix") || m.equals("maps")) s.setUserAgentString(desktopUa(s.getUserAgentString()));
+        if (m.equals("maps")) s.setUserAgentString(desktopUa(s.getUserAgentString()));
         if (m.equals("spotify")) {
             s.setUserAgentString(desktopUa(s.getUserAgentString()).replace("X11; Linux x86_64", "Windows NT 10.0; Win64; x64"));
             w.setLayerType(View.LAYER_TYPE_HARDWARE, null);
@@ -658,6 +666,10 @@ public class MainActivity extends Activity implements LocationListener {
             @Override public void onPageFinished(WebView v, String u) {
                 progress.setVisibility(View.GONE);
                 if (m.equals("maps")) dismissAppPrompt(v);
+                if (m.equals("netflix")) v.evaluateJavascript("(function(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m)}m.content='width=device-width, initial-scale=1';})()", null);
+                if (m.equals("zurhai")) v.evaluateJavascript("(function(){return JSON.stringify({styles:document.styleSheets.length,images:document.images.length})})()", new android.webkit.ValueCallback<String>() {
+                    @Override public void onReceiveValue(String result) { android.util.Log.i("MonDriveHoroscope", result); }
+                });
                 if (m.equals("spotify")) {
                     CookieManager.getInstance().flush();
                     v.evaluateJavascript("(function(){if(location.hostname!=='open.spotify.com')return 'skip';return JSON.stringify({eme:!!navigator.requestMediaKeySystemAccess,media:!!window.MediaSource})})()", new android.webkit.ValueCallback<String>() {
@@ -819,6 +831,18 @@ public class MainActivity extends Activity implements LocationListener {
         web.requestFocus();
         web.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, code));
         web.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, code));
+    }
+
+    private void openSpotify() {
+        try {
+            if (launch("com.spotify.music")) return;
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://open.spotify.com/"));
+            i.setPackage("com.android.chrome");
+            startActivity(i);
+        } catch (Exception e) {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://open.spotify.com/"))); }
+            catch (Exception ignored) { toast("Spotify апп эсвэл Chrome суулгана уу"); }
+        }
     }
 
     private boolean launch(String pkg) {
@@ -1026,7 +1050,7 @@ public class MainActivity extends Activity implements LocationListener {
                     if (what.equals("youtube")) openWeb("youtube", Config.YOUTUBE);
                     else if (what.equals("youtubetv")) openWeb("tvweb", Config.YOUTUBE_TV);
                     else if (what.equals("maps")) openWeb("maps", Config.MAPS);
-                    else if (what.equals("spotify")) openWeb("spotify", "https://open.spotify.com/");
+                    else if (what.equals("spotify")) openSpotify();
                     else if (what.equals("zurhai")) openWeb("zurhai", "https://gogo.mn/horoscope");
                     else if (what.equals("weather")) openWeb("weather", Config.WEATHER);
                     else if (what.equals("valut")) openWeb("valut", Config.VALUT);
