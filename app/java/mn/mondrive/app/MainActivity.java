@@ -677,7 +677,15 @@ public class MainActivity extends Activity implements LocationListener {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         if (m.equals("tvweb")) s.setUserAgentString(Config.YOUTUBE_TV_UA);
         // Preserve the tested mobile GPS view; request desktop browser rendering only for routes.
-        if (m.equals("netflix") || routeDesktop) s.setUserAgentString(desktopUa(s.getUserAgentString()));
+        if (routeDesktop) s.setUserAgentString(desktopUa(s.getUserAgentString()));
+        // Catflix uses the actual Android WebView/Chrome version, in mobile layout.
+        // Head units sometimes report a tablet UA without the Mobile token.
+        if (m.equals("netflix")) {
+            String ua = s.getUserAgentString();
+            if (ua != null && !ua.contains("Mobile") && ua.contains("Safari/")) {
+                s.setUserAgentString(ua.replace("Safari/", "Mobile Safari/"));
+            }
+        }
         if (m.equals("maps")) {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
             // Keep Maps in this WebView; do not create popups or dispatch APK downloads.
@@ -777,7 +785,12 @@ public class MainActivity extends Activity implements LocationListener {
                 if (m.equals("netflix")) {
                     String host = Uri.parse(u).getHost();
                     if (host != null && (host.equalsIgnoreCase("catflix.mov") || host.toLowerCase(java.util.Locale.ROOT).endsWith(".catflix.mov"))) {
-                        v.evaluateJavascript("(function(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m)}m.content='width=1100, minimum-scale=0.25, maximum-scale=5, user-scalable=yes';})()", null);
+                        // Keep the responsive phone breakpoint even on a wide car display.
+                        // On a phone-width WebView, use the device's natural CSS width.
+                        int widthDp = Math.round(v.getWidth() / getResources().getDisplayMetrics().density);
+                        String viewport = (widthDp > 480 ? "width=480" : "width=device-width")
+                                + ", minimum-scale=0.25, maximum-scale=5, user-scalable=yes";
+                        v.evaluateJavascript("(function(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m)}m.content='" + viewport + "';})()", null);
                     }
                 }
                 if (m.equals("zurhai") || m.equals("weather") || m.equals("valut")) {
