@@ -679,8 +679,10 @@ public class MainActivity extends Activity implements LocationListener {
             s.setSupportMultipleWindows(false);
             s.setJavaScriptCanOpenWindowsAutomatically(false);
             s.setAllowContentAccess(false);
-            w.setDownloadListener((u, agent, disposition, mime, length) -> {
-                if (web == w) toast("Газрын зургийг MonDrive дотор ашиглана уу");
+            w.setDownloadListener(new android.webkit.DownloadListener() {
+                @Override public void onDownloadStart(String u, String agent, String disposition, String mime, long length) {
+                    if (web == w) toast("Газрын зургийг MonDrive дотор ашиглана уу");
+                }
             });
             w.setOnTouchListener(new View.OnTouchListener() {
                 @Override public boolean onTouch(View v, MotionEvent event) {
