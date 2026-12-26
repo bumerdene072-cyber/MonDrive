@@ -19,7 +19,7 @@ body{background:var(--bg);color:var(--text);font:400 16px system-ui,sans-serif;d
 .dpad .up{grid-area:1/2}.dpad .left{grid-area:2/1}.dpad .right{grid-area:2/3}.dpad .down{grid-area:3/2}
 .dpad .mid{grid-area:2/2;background:transparent}
 .dpad svg{width:34px;height:34px;display:block;margin:auto;stroke:var(--text);stroke-width:2.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
-.right{display:flex;flex-direction:column;align-items:center;gap:18px}
+.action-panel{display:flex;flex-direction:column;align-items:center;gap:18px}
 .ab{display:flex;gap:20px}
 .ab button{width:92px;height:92px;border:0;border-radius:50%;font-size:34px;font-weight:700;color:#1c1405}
 .ab .a{background:var(--amber)}.ab .b{background:#e0663c;color:#fff}
@@ -27,7 +27,26 @@ body{background:var(--bg);color:var(--text);font:400 16px system-ui,sans-serif;d
 #start{background:var(--panel);color:var(--text);border:0;border-radius:14px;padding:14px 30px;font-size:17px}
 #start:active{background:var(--press)}
 #msg{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:20px;color:#8aa}
-.ab{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.ab button{width:56px;height:56px;font-size:22px;background:#50658a;color:white}#msg[hidden]{display:none}#pad{position:relative;min-height:0}#top{gap:8px;padding:6px max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left))}#top button{background:#26383e;color:white;border:0;border-radius:8px;padding:8px;font:inherit}#pad.custom [data-k]{position:absolute;margin:0;transform:translate(-50%,-50%);z-index:2}#pad.edit [data-k]{outline:2px dashed #f0a83c;cursor:move}#pad.custom .dpad,#pad.custom .right,#pad.custom .ab{display:contents}#pad.custom .mid{display:none}#pad.custom .dpad button{width:clamp(40px,9vw,72px);height:clamp(40px,9vw,72px)}#pad.custom .ab button{width:clamp(40px,8vw,56px);height:clamp(40px,8vw,56px)}#pad.custom #start{white-space:nowrap;padding:10px 18px}#hint{font-size:12px;color:#f0a83c;text-align:center} #top select{background:#26383e;color:white;border:0;border-radius:8px;padding:8px}#pad [hidden]{display:none!important}#pad.ps .ab{grid-template-columns:repeat(3,56px);grid-template-rows:repeat(3,56px)}#pad.ps [data-k=triangle]{grid-area:1/2;color:#72d6ae}#pad.ps [data-k=square]{grid-area:2/1;color:#e9a1dc}#pad.ps [data-k=circle]{grid-area:2/3;color:#ff9292}#pad.ps [data-k=cross]{grid-area:3/2;color:#9ebfff}#pad.ps .shoulders{display:flex;gap:6px} .shoulders button,#select{background:#26383e;color:white;border:0;border-radius:8px;padding:8px 12px}#pad.custom .shoulders{display:contents}#pad:not(.ps) .shoulders{display:none}#pad.ps .right{gap:5px}[data-k].on{filter:brightness(1.35);box-shadow:inset 0 0 0 2px #ffffff55}#haptic{font-size:12px!important}#haptic:disabled{opacity:.5}</style>
+.ab{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.ab button{width:56px;height:56px;font-size:22px;background:#50658a;color:white}#msg[hidden]{display:none}#pad{position:relative;min-height:0}#top{gap:8px;padding:6px max(12px,env(safe-area-inset-right)) 6px max(12px,env(safe-area-inset-left))}#top button{background:#26383e;color:white;border:0;border-radius:8px;padding:8px;font:inherit}#pad.custom [data-k]{position:absolute;margin:0;transform:translate(-50%,-50%);z-index:2}#pad.edit [data-k]{outline:2px dashed #f0a83c;cursor:move}#pad.custom .dpad,#pad.custom .action-panel,#pad.custom .ab{display:contents}#pad.custom .mid{display:none}#pad.custom .dpad button{width:clamp(40px,9vw,72px);height:clamp(40px,9vw,72px)}#pad.custom .ab button{width:clamp(40px,8vw,56px);height:clamp(40px,8vw,56px)}#pad.custom #start{white-space:nowrap;padding:10px 18px}#hint{font-size:12px;color:#f0a83c;text-align:center} #top select{background:#26383e;color:white;border:0;border-radius:8px;padding:8px}#pad [hidden]{display:none!important}#pad.ps .ab{grid-template-columns:repeat(3,56px);grid-template-rows:repeat(3,56px)}#pad.ps [data-k=triangle]{grid-area:1/2;color:#72d6ae}#pad.ps [data-k=square]{grid-area:2/1;color:#e9a1dc}#pad.ps [data-k=circle]{grid-area:2/3;color:#ff9292}#pad.ps [data-k=cross]{grid-area:3/2;color:#9ebfff}#pad.ps .shoulders{display:flex;gap:6px} .shoulders button,#select{background:#26383e;color:white;border:0;border-radius:8px;padding:8px 12px}#pad.custom .shoulders{display:contents}#pad:not(.ps) .shoulders{display:none}#pad.ps .action-panel{gap:5px}[data-k].on{filter:brightness(1.35);box-shadow:inset 0 0 0 2px #ffffff55}#haptic{font-size:12px!important}#haptic:disabled{opacity:.5}
+/* Fit both control clusters inside narrow and short phone screens. */
+#top{flex-wrap:wrap;justify-content:flex-start}
+#dot{margin-left:auto}
+#pad{gap:8px;padding:8px max(10px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));--dir:clamp(34px,min(15vw,20vh),72px);--act:clamp(30px,min(12vw,14vh),56px)}
+.dpad{flex-shrink:0;grid-template-columns:repeat(3,var(--dir));grid-template-rows:repeat(3,var(--dir));gap:5px}
+.dpad button{display:grid;place-items:center;min-width:0;min-height:0}
+.dpad svg{width:50%;height:50%}
+.action-panel{flex-shrink:0;gap:6px}
+.ab,#pad.ps .ab{grid-template-columns:repeat(3,var(--act));gap:5px}
+#pad.ps .ab{grid-template-rows:repeat(3,var(--act))}
+.ab button{width:var(--act);height:var(--act)}
+#start{padding:8px 14px;font-size:14px}
+.shoulders button,#select{padding:5px 7px;font-size:12px}
+@media (orientation:portrait) and (max-width:520px){
+ #pad{flex-direction:column;justify-content:space-evenly;--dir:clamp(35px,min(17vw,12vh),64px);--act:clamp(32px,min(15vw,10vh),56px)}
+}
+#pad.custom .dpad button{width:var(--dir);height:var(--dir)}
+#pad.custom .ab button{width:var(--act);height:var(--act)}
+</style>
 </head>
 <body>
 <div id="top"><span id="who">Тоглогч</span><select id="mode" aria-label="Удирдлагын төрөл"><option value="sega">SEGA</option><option value="ps">PlayStation</option></select><button id="haptic" aria-label="Чичиргээ">Чичиргээ</button><button id="edit">⚙ Байрлал</button><button id="reset" hidden>Анхны</button><span id="dot">холбогдож байна…</span></div>
@@ -39,7 +58,7 @@ body{background:var(--bg);color:var(--text);font:400 16px system-ui,sans-serif;d
   <button class="right" data-k="right"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
   <button class="down" data-k="down"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>
  </div>
- <div class="right">
+ <div class="action-panel">
   <div class="shoulders"><button data-k="l">L1</button><button data-k="l2">L2</button><button data-k="r">R1</button><button data-k="r2">R2</button></div><div class="ab">
    <button data-k="x">X</button><button data-k="y">Y</button><button data-k="z">Z</button><button class="b" data-k="b">B</button><button data-k="c">C</button>
    <button class="a" data-k="a">A</button><button data-k="triangle" hidden>△</button><button data-k="square" hidden>□</button><button data-k="circle" hidden>○</button><button data-k="cross" hidden>×</button>
@@ -76,14 +95,34 @@ var editing=false,pad=document.getElementById('pad'),buttons=Array.prototype.sli
 var mode='sega';try{mode=localStorage.getItem('mondrive-pad-mode')||'sega'}catch(e){};function storageKey(){return 'mondrive-pad-v3-'+mode+'-'+(innerWidth>innerHeight?'landscape':'portrait')}
 function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
 function apply(){pad.classList.add('custom');var r=pad.getBoundingClientRect();buttons.forEach(function(b){var k=b.dataset.k,v=layout[k];if(!v)return;var x=clamp(v[0]*r.width,b.offsetWidth/2,Math.max(b.offsetWidth/2,r.width-b.offsetWidth/2)),y=clamp(v[1]*r.height,b.offsetHeight/2,Math.max(b.offsetHeight/2,r.height-b.offsetHeight/2));b.style.left=x+'px';b.style.top=y+'px'})}
-function load(){try{layout=JSON.parse(localStorage.getItem(storageKey())||'{}')}catch(e){layout={}}if(Object.keys(layout).length){apply()}else{pad.classList.remove('custom');buttons.forEach(function(b){b.style.left='';b.style.top=''})}}
+function defaultLayout(){
+ pad.classList.remove('custom');buttons.forEach(function(b){b.style.left='';b.style.top=''});
+ var r=pad.getBoundingClientRect(),defaults={};
+ buttons.forEach(function(b){if(b.hidden)return;var t=b.getBoundingClientRect();if(t.width&&t.height&&r.width&&r.height)defaults[b.dataset.k]=[(t.left+t.width/2-r.left)/r.width,(t.top+t.height/2-r.top)/r.height]});
+ return defaults;
+}
+function load(){
+ try{layout=JSON.parse(localStorage.getItem(storageKey())||'{}')||{}}catch(e){layout={}}
+ if(typeof layout!=='object'||Array.isArray(layout))layout={};
+ var defaults=defaultLayout();
+ if(Object.keys(layout).length){
+  var changed=false;
+  Object.keys(defaults).forEach(function(k){var v=layout[k];
+   if(!Array.isArray(v)||v.length!==2||!isFinite(v[0])||!isFinite(v[1])||(k==='right'&&v[0]<=0&&v[1]<=0)){layout[k]=defaults[k];changed=true}
+  });
+  // Older versions could save a zero-sized or overlapping right arrow.
+  var right=layout.right;
+  if(right&&Object.keys(defaults).some(function(k){var v=layout[k];return k!=='right'&&v&&Math.abs(v[0]-right[0])<0.001&&Math.abs(v[1]-right[1])<0.001})){layout.right=defaults.right;changed=true}
+  apply();if(changed)save();
+ }
+}
 function save(){try{localStorage.setItem(storageKey(),JSON.stringify(layout))}catch(e){document.getElementById('hint').textContent='Хадгалах боломжгүй байна'}}
 document.getElementById('edit').onclick=function(){if(!editing){keys={};buttons.forEach(function(b){b.classList.remove('on')});send();var r=pad.getBoundingClientRect();buttons.forEach(function(b){if(b.hidden)return;var t=b.getBoundingClientRect();layout[b.dataset.k]=[(t.left+t.width/2-r.left)/r.width,(t.top+t.height/2-r.top)/r.height]});editing=true;apply();pad.classList.add('edit');this.textContent='✓ Дуусгах'}else{editing=false;drag=null;save();pad.classList.remove('edit');this.textContent='⚙ Байрлал'}document.getElementById('reset').hidden=!editing;document.getElementById('hint').hidden=!editing};
-document.getElementById('reset').onclick=function(){try{localStorage.removeItem(storageKey())}catch(e){}layout={};load();var r=pad.getBoundingClientRect();buttons.forEach(function(b){var t=b.getBoundingClientRect();layout[b.dataset.k]=[(t.left+t.width/2-r.left)/r.width,(t.top+t.height/2-r.top)/r.height]});apply()};
+document.getElementById('reset').onclick=function(){try{localStorage.removeItem(storageKey())}catch(e){}layout=defaultLayout();apply()};
 buttons.forEach(function(b){b.addEventListener('pointerdown',function(e){if(!editing)return;e.preventDefault();drag={b:b,id:e.pointerId};b.setPointerCapture(e.pointerId)});b.addEventListener('pointermove',function(e){if(!editing||!drag||drag.id!==e.pointerId)return;var r=pad.getBoundingClientRect();layout[b.dataset.k]=[clamp((e.clientX-r.left)/r.width,0,1),clamp((e.clientY-r.top)/r.height,0,1)];apply()});function end(e){if(drag&&drag.id===e.pointerId)drag=null}b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end)});
 function setMode(v){if(editing)document.getElementById('edit').click();mode=v==='ps'?'ps':'sega';keys={};buttons.forEach(function(b){b.classList.remove('on');var k=b.dataset.k;b.hidden=mode==='ps'?['a','b','c','x','y','z'].indexOf(k)>=0:['triangle','square','circle','cross','l','r','l2','r2','select'].indexOf(k)>=0});pad.classList.toggle('ps',mode==='ps');document.getElementById('start').textContent=mode==='ps'?'START':'Эхлэх / Цэс';document.getElementById('mode').value=mode;try{localStorage.setItem('mondrive-pad-mode',mode)}catch(e){}load();send()}document.getElementById('mode').onchange=function(){setMode(this.value)};window.addEventListener('resize',function(){if(editing)apply();else load()});setMode(mode);
 Array.prototype.forEach.call(document.querySelectorAll('[data-k]'),bind);
-window.addEventListener("blur",function(){keys={};send()});setInterval(send,1000); // холбогдсон хэвээр байгааг мэдэгдэх
+window.addEventListener("blur",function(){keys={};buttons.forEach(function(b){b.classList.remove('on')});send()});setInterval(send,1000); // холбогдсон хэвээр байгааг мэдэгдэх
 send();
 // дэлгэц унтрахаас сэргийлэх оролдлого
 window.addEventListener('load',function(){try{document.body.requestFullscreen&&0}catch(e){}});
