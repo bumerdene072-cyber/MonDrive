@@ -58,7 +58,7 @@ final class LicenseGate {
     LicenseGate(Context context, FrameLayout root, Host callback) {
         ctx = context; host = callback;
         prefs = ctx.getSharedPreferences("license_receipt_v1", Context.MODE_PRIVATE);
-        device = deviceId();
+        device = deviceId(ctx);
         panel = new ScrollView(ctx);
         panel.setBackgroundColor(0xFF10191B);
         panel.setFillViewport(true); panel.setClickable(true); panel.setFocusable(true);
@@ -88,9 +88,9 @@ final class LicenseGate {
     private int dp(float n){return Math.round(n*ctx.getResources().getDisplayMetrics().density);}
     private TextView label(LinearLayout l,String value,int size,boolean bold){TextView t=new TextView(ctx);t.setText(value);t.setTextColor(0xFFF0F5F2);t.setTextSize(size);t.setGravity(Gravity.CENTER);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setPadding(0,dp(6),0,dp(6));l.addView(t,new LinearLayout.LayoutParams(-1,-2));return t;}
     private Button button(LinearLayout l,String label, View.OnClickListener click){Button b=new Button(ctx);b.setText(label);b.setAllCaps(false);b.setTextColor(0xFF10191B);b.setBackgroundColor(0xFFF0A83C);b.setOnClickListener(click);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(46));lp.setMargins(0,dp(6),0,dp(4));l.addView(b,lp);return b;}
-    private String deviceId(){try{String id=Settings.Secure.getString(ctx.getContentResolver(),Settings.Secure.ANDROID_ID);if(id==null||id.trim().isEmpty())return "";byte[] x=MessageDigest.getInstance("SHA-256").digest(("MonDrive-license-v1:"+id).getBytes("UTF-8"));StringBuilder s=new StringBuilder();for(byte b:x)s.append(String.format(java.util.Locale.US,"%02x",b&255));return s.toString();}catch(Exception e){return "";}}
-    private int bootCount(){try{return Settings.Global.getInt(ctx.getContentResolver(),"boot_count");}catch(Exception e){return -1;}}
-    private JSONObject verify(String token)throws Exception{
+    private static String deviceId(Context ctx){try{String id=Settings.Secure.getString(ctx.getContentResolver(),Settings.Secure.ANDROID_ID);if(id==null||id.trim().isEmpty())return "";byte[] x=MessageDigest.getInstance("SHA-256").digest(("MonDrive-license-v1:"+id).getBytes("UTF-8"));StringBuilder s=new StringBuilder();for(byte b:x)s.append(String.format(java.util.Locale.US,"%02x",b&255));return s.toString();}catch(Exception e){return "";}}
+    private static int bootCount(Context ctx){try{return Settings.Global.getInt(ctx.getContentResolver(),"boot_count");}catch(Exception e){return -1;}}
+    private static JSONObject verify(String device,String token)throws Exception{
         String[] p=token.split("\\.",-1);if(p.length!=2||p[0].length()>4096||p[1].length()>1024)throw new SecurityException("bad receipt");
         Signature sig=Signature.getInstance("SHA256withRSA");
         sig.initVerify(KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(Base64.decode(LicenseConfig.PUBLIC_KEY,Base64.DEFAULT))));
@@ -101,11 +101,23 @@ final class LicenseGate {
         long server=c.getLong("server_time"), until=c.getLong("trial_until");if(server<=0||until<=0||until-server>48L*3600000L)throw new SecurityException("bad time");
         return c;
     }
-    private void restore(){try{claim=verify(prefs.getString("receipt",""));anchorElapsed=prefs.getLong("anchor",-1);boot=prefs.getInt("boot",-1);}catch(Exception e){claim=null;anchorElapsed=-1;}}
-    private boolean trustedAnchor(){return anchorElapsed>=0&&(sessionAnchored||(boot>=0&&boot==bootCount()));}
+    private void restore(){try{claim=verify(device,prefs.getString("receipt",""));anchorElapsed=prefs.getLong("anchor",-1);boot=prefs.getInt("boot",-1);}catch(Exception e){claim=null;anchorElapsed=-1;}}
+    private boolean trustedAnchor(){return anchorElapsed>=0&&(sessionAnchored||(boot>=0&&boot==bootCount(ctx)));}
     private long remaining(){if(claim==null||!trustedAnchor())return 0;long delta=SystemClock.elapsedRealtime()-anchorElapsed;if(delta<0)return 0;return Math.max(0,claim.optLong("trial_until")-claim.optLong("server_time")-delta);}
     boolean allowed(){if(claim==null)return false;if("active".equals(claim.optString("status")))return true;return "trial".equals(claim.optString("status"))&&remaining()>0;}
-    private void accept(String token)throws Exception{JSONObject validated=verify(token);claim=validated;anchorElapsed=SystemClock.elapsedRealtime();boot=bootCount();sessionAnchored=true;prefs.edit().putString("receipt",token).putLong("anchor",anchorElapsed).putInt("boot",boot).commit();}
+    private void accept(String token)throws Exception{JSONObject validated=verify(device,token);claim=validated;anchorElapsed=SystemClock.elapsedRealtime();boot=bootCount(ctx);sessionAnchored=true;prefs.edit().putString("receipt",token).putLong("anchor",anchorElapsed).putInt("boot",boot).commit();}
+    // A background radio service must enforce the same signed trial without an Activity.
+    static boolean cachedAllowed(Context ctx) {
+        try {
+            SharedPreferences p=ctx.getSharedPreferences("license_receipt_v1",Context.MODE_PRIVATE);
+            JSONObject c=verify(deviceId(ctx),p.getString("receipt",""));
+            if("active".equals(c.optString("status")))return true;
+            int storedBoot=p.getInt("boot",-1);
+            long delta=SystemClock.elapsedRealtime()-p.getLong("anchor",-1);
+            return "trial".equals(c.optString("status"))&&storedBoot>=0&&storedBoot==bootCount(ctx)
+                    &&p.getLong("anchor",-1)>=0&&delta>=0&&c.getLong("server_time")+delta<c.getLong("trial_until");
+        }catch(Exception ex){return false;}
+    }
     private void render(){
         if(destroyed)return;
         boolean ok=allowed();
