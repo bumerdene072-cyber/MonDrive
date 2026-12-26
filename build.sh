@@ -25,6 +25,7 @@ rm -f dist/MonDrive.apk dist/MonDrive.apk.idsig dist/version.json
   --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" -0 arsc \
   "$B/resources.zip"
 
+python3 licensing/android/generate-config.py
 find app/java "$B/gen" -type f -name '*.java' | LC_ALL=C sort > "$B/sources.txt"
 javac -Xlint:-options -encoding UTF-8 -source 8 -target 8 -bootclasspath "$JAR" \
   -d "$B/classes" @"$B/sources.txt"
