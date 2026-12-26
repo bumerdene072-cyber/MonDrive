@@ -31,9 +31,17 @@ public class RadioService extends Service implements AudioManager.OnAudioFocusCh
         @Override public void run() { open(); }
     };
 
+    private final Runnable licenseCheck = new Runnable() {
+        @Override public void run() {
+            if (!LicenseGate.cachedAllowed(RadioService.this)) { finish("stopped"); return; }
+            ui.postDelayed(this, 5000L);
+        }
+    };
+
     static boolean active() { return state.equals("loading") || state.equals("playing"); }
 
     static void play(Context c, String id, String name, String url) {
+        if (!LicenseGate.cachedAllowed(c)) return;
         Intent i = new Intent(c, RadioService.class).setAction(PLAY)
                 .putExtra("id", id).putExtra("name", name).putExtra("url", url);
         Compat.startForeground(c, i);
@@ -61,6 +69,9 @@ public class RadioService extends Service implements AudioManager.OnAudioFocusCh
         url = i.getStringExtra("url");
         retries = 0;
         startForeground(1, buildNotification());
+        ui.removeCallbacks(licenseCheck);
+        if (!LicenseGate.cachedAllowed(this)) { finish("stopped"); return START_NOT_STICKY; }
+        ui.postDelayed(licenseCheck, 5000L);
         AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
         am.requestAudioFocus(this, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
         open();
@@ -135,6 +146,7 @@ public class RadioService extends Service implements AudioManager.OnAudioFocusCh
     }
 
     private void finish(String s) {
+        ui.removeCallbacks(licenseCheck);
         release();
         ((AudioManager) getSystemService(AUDIO_SERVICE)).abandonAudioFocus(this);
         stopForeground(true);
@@ -160,6 +172,7 @@ public class RadioService extends Service implements AudioManager.OnAudioFocusCh
     }
 
     @Override public void onDestroy() {
+        ui.removeCallbacks(licenseCheck);
         release();
         if (active()) set("stopped");
         super.onDestroy();
