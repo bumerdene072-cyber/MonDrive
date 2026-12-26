@@ -664,6 +664,8 @@ public class MainActivity extends Activity implements LocationListener {
             s.setBuiltInZoomControls(true);
             s.setDisplayZoomControls(false);
             s.setTextZoom(100);
+            // Explicit mobile fit is controlled by the viewport rather than overview mode.
+            s.setLoadWithOverviewMode(false);
             w.setInitialScale(0);
         }
         if (m.equals("zurhai")) {
@@ -782,16 +784,8 @@ public class MainActivity extends Activity implements LocationListener {
                     mapAutoReload = false;
                     updateMapStatus();
                 }
-                if (m.equals("netflix")) {
-                    String host = Uri.parse(u).getHost();
-                    if (host != null && (host.equalsIgnoreCase("catflix.mov") || host.toLowerCase(java.util.Locale.ROOT).endsWith(".catflix.mov"))) {
-                        // Keep the responsive phone breakpoint even on a wide car display.
-                        // On a phone-width WebView, use the device's natural CSS width.
-                        int widthDp = Math.round(v.getWidth() / getResources().getDisplayMetrics().density);
-                        String viewport = (widthDp > 480 ? "width=480" : "width=device-width")
-                                + ", minimum-scale=0.25, maximum-scale=5, user-scalable=yes";
-                        v.evaluateJavascript("(function(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.name='viewport';document.head.appendChild(m)}m.content='" + viewport + "';})()", null);
-                    }
+                if (m.equals("netflix") && web == v && isCatflixSite(u)) {
+                    applyCatflixCompat(v);
                 }
                 if (m.equals("zurhai") || m.equals("weather") || m.equals("valut")) {
                     String host = Uri.parse(u).getHost();
@@ -874,6 +868,18 @@ public class MainActivity extends Activity implements LocationListener {
             }
         });
         stage.addView(w, 0, new FrameLayout.LayoutParams(MATCH, MATCH));
+        if (m.equals("netflix")) {
+            w.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+                @Override public void onLayoutChange(View view, int left, int top, int right, int bottom,
+                        int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                    if (web == w && right - left > 0 && right - left != oldRight - oldLeft
+                            && isCatflixSite(w.getUrl())) {
+                        w.evaluateJavascript("if(window.__mondriveCatflixFit)window.__mondriveCatflixFit("
+                                + (right - left) + ");", null);
+                    }
+                }
+            });
+        }
         w.requestFocus();
         if (m.equals("maps")) {
             mapFollowing = !routeDesktop && hasMapPermission(); // routes must not be replaced by GPS recentering
@@ -884,6 +890,25 @@ public class MainActivity extends Activity implements LocationListener {
             if (!hasMapPermission() && !floating) requestLocationAccess();
         }
         w.loadUrl(url);
+    }
+
+    private static boolean isCatflixSite(String url) {
+        if (url == null) return false;
+        Uri uri = Uri.parse(url);
+        String host = uri.getHost();
+        return "https".equalsIgnoreCase(uri.getScheme()) && host != null
+                && (host.equalsIgnoreCase("catflix.mov") || host.toLowerCase(java.util.Locale.ROOT).endsWith(".catflix.mov"));
+    }
+
+    private void applyCatflixCompat(WebView view) {
+        try (InputStream in = getAssets().open("catflix-compat.js")) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096]; int n;
+            while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+            int width = view.getWidth();
+            view.evaluateJavascript(out.toString("UTF-8")
+                    + "\n;if(window.__mondriveCatflixFit)window.__mondriveCatflixFit(" + width + ");", null);
+        } catch (IOException e) { android.util.Log.w("MonDriveCatflix", "CSS compatibility", e); }
     }
 
     /** Netflix утасны хөтөч дээр апп руу шилжүүлдэг тул компьютерийн хувилбарыг хүснэ. Chrome-ийн хувилбар нь жинхэнэ. */
