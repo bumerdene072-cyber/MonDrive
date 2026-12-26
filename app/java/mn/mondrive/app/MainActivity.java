@@ -114,6 +114,7 @@ public class MainActivity extends Activity implements LocationListener {
     private long wxAt;
     private final Audio audio = new Audio();
     private GameServer gameServer;
+    private LicenseGate license;
 
     // ---------- амьдралын мөчлөг ----------
 
@@ -125,6 +126,17 @@ public class MainActivity extends Activity implements LocationListener {
         gameServer = new GameServer(this);
         getApplication().registerComponentCallbacks(rotation);
         buildUi();
+        license = new LicenseGate(this, root, new LicenseGate.Host() {
+            @Override public boolean mayShowPayment() { return mode.equals("home"); }
+            @Override public boolean moving() { return moving; }
+            @Override public void onStateChanged() {
+                if (license != null && !license.allowed()) {
+                    RadioService.stop(MainActivity.this);
+                    // Never interrupt an already-open map during a trip; lock on return home.
+                    if (!mode.equals("home") && !mode.equals("maps")) goHome();
+                }
+            }
+        });
         RadioService.listener = new RadioService.Listener() {
             @Override public void onRadio() { pushState(); }
         };
@@ -144,6 +156,7 @@ public class MainActivity extends Activity implements LocationListener {
         if (web != null) web.onResume();
         if (video != null) video.start();
         startLocation();
+        if (license != null) license.start();
         if (mode.equals("maps")) startMapLocation();
         if (SystemClock.elapsedRealtime() - lastCheck > UPDATE_EVERY) {
             lastCheck = SystemClock.elapsedRealtime();
@@ -159,6 +172,7 @@ public class MainActivity extends Activity implements LocationListener {
         Updater.foreground = false;
         CookieManager.getInstance().flush(); // нэвтрэлтийг хадгална
         if (floating) return; // цонхонд үргэлжлүүлэн ажиллана
+        if (license != null) license.pause();
         stopMapLocation();
         if (web != null) web.onPause();
         if (video != null) video.pause();
@@ -175,6 +189,7 @@ public class MainActivity extends Activity implements LocationListener {
     }
 
     @Override protected void onDestroy() {
+        if (license != null) license.destroy();
         if (gameServer != null) gameServer.stop();
         RadioService.listener = null;
         Updater.listener = null;
@@ -190,6 +205,7 @@ public class MainActivity extends Activity implements LocationListener {
     }
 
     @Override public void onBackPressed() {
+        if (license != null && !license.allowed() && mode.equals("home")) { moveTaskToBack(true); return; }
         if (fullscreen != null) {
             hideFullscreen();
         } else if (mode.equals("tvweb")) {
@@ -627,6 +643,7 @@ public class MainActivity extends Activity implements LocationListener {
         content.setVisibility(View.GONE);
         home.requestFocus();
         updateGuard();
+        if (license != null) license.refreshUi();
     }
 
     private void showContent(String m) {
@@ -1287,6 +1304,7 @@ public class MainActivity extends Activity implements LocationListener {
     private void setMoving(boolean m) {
         moving = m;
         updateGuard();
+        if (license != null) license.refreshUi();
     }
 
     private void updateGuard() {
@@ -1447,11 +1465,18 @@ public class MainActivity extends Activity implements LocationListener {
         }
     }
 
+    private boolean licenseAllowsLaunch() {
+        if (license != null && license.allowed()) return true;
+        goHome();
+        return false;
+    }
+
     /** Зөвхөн апп доторх index.html-д харагдана. Гаднын хуудсууд өөр WebView-д нээгддэг. */
     private final class Bridge {
         @JavascriptInterface public void open(final String what) {
             ui.post(new Runnable() {
                 @Override public void run() {
+                    if (!licenseAllowsLaunch()) return;
                     if (what.equals("youtube")) openWeb("youtube", Config.YOUTUBE);
                     else if (what.equals("youtubetv")) openWeb("tvweb", Config.YOUTUBE_TV);
                     else if (what.equals("maps")) openWeb("maps", mapUrl(null));
@@ -1468,6 +1493,7 @@ public class MainActivity extends Activity implements LocationListener {
         @JavascriptInterface public void tv(final String id) {
             ui.post(new Runnable() {
                 @Override public void run() {
+                    if (!licenseAllowsLaunch()) return;
                     JSONObject c = find("tv", id);
                     if (c != null) openTv(c);
                 }
@@ -1476,6 +1502,7 @@ public class MainActivity extends Activity implements LocationListener {
         @JavascriptInterface public void radio(final String id) {
             ui.post(new Runnable() {
                 @Override public void run() {
+                    if (!licenseAllowsLaunch()) return;
                     JSONObject c = find("fm", id);
                     if (c != null) RadioService.play(MainActivity.this, id, c.optString("name"), c.optString("stream"));
                 }
@@ -1483,7 +1510,7 @@ public class MainActivity extends Activity implements LocationListener {
         }
         @JavascriptInterface public void window() {
             ui.post(new Runnable() {
-                @Override public void run() { startFloat(); }
+                @Override public void run() { if (licenseAllowsLaunch()) startFloat(); }
             });
         }
         @JavascriptInterface public void stopRadio() {
