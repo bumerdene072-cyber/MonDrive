@@ -65,7 +65,6 @@ public class MainActivity extends Activity implements LocationListener {
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
     private static final int BG = 0xFF10191B, PANEL = 0xFF1B282B, TEXT = 0xFFE9EEE9, AMBER = 0xFFF0A83C;
     private static final String NETFLIX = "com.netflix.mediaclient";
-    private static final String GMAPS = "com.google.android.apps.maps";
     private static final int REQ_LOCATION = 7;
     private static final long UPDATE_EVERY = 3 * 60 * 60 * 1000L;
 
@@ -676,6 +675,13 @@ public class MainActivity extends Activity implements LocationListener {
         if (m.equals("netflix")) s.setUserAgentString(desktopUa(s.getUserAgentString()));
         if (m.equals("maps")) {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+            // Keep Maps in this WebView; do not create popups or dispatch APK downloads.
+            s.setSupportMultipleWindows(false);
+            s.setJavaScriptCanOpenWindowsAutomatically(false);
+            s.setAllowContentAccess(false);
+            w.setDownloadListener((u, agent, disposition, mime, length) -> {
+                if (web == w) toast("Газрын зургийг MonDrive дотор ашиглана уу");
+            });
             w.setOnTouchListener(new View.OnTouchListener() {
                 @Override public boolean onTouch(View v, MotionEvent event) {
                     // Never reload over a user search, pan, zoom or directions interaction.
@@ -695,7 +701,14 @@ public class MainActivity extends Activity implements LocationListener {
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(w, true);
         w.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView v, android.webkit.WebResourceRequest request) {
+                if (m.equals("maps")) return blockMapNavigation(request.getUrl().toString());
+                return shouldOverrideUrlLoading(v, request.getUrl().toString());
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView v, String u) {
+                // Maps: consume all external-app schemes (including intent fallback URLs).
+                // HTTPS browser navigation stays in the existing WebView.
+                if (m.equals("maps")) return blockMapNavigation(u);
                 // "Аппыг суулга/нээх" рүү үсрэхээс сэргийлнэ. Бүх зүйл вэбэд үлдэнэ.
                 if (m.equals("spotify") && !(u.startsWith("https://") || u.startsWith("http://"))) return true;
                 if (u.startsWith("market:") || u.contains("play.google.com")) return true;
@@ -717,6 +730,15 @@ public class MainActivity extends Activity implements LocationListener {
                 if (web != v) return;
                 progress.setVisibility(View.VISIBLE);
                 if (m.equals("maps")) {
+                    if (blockMapNavigation(u)) {
+                        // Defense in depth for navigations not reported to shouldOverrideUrlLoading.
+                        v.stopLoading();
+                        mapLoading = false;
+                        mapAutoReload = false;
+                        progress.setVisibility(View.GONE);
+                        updateMapStatus();
+                        return;
+                    }
                     mapLoading = true;
                     if (!isMapPage(u)) mapFollowing = false;
                     updateMapStatus();
@@ -764,6 +786,10 @@ public class MainActivity extends Activity implements LocationListener {
             }
         });
         w.setWebChromeClient(new WebChromeClient() {
+            @Override public boolean onCreateWindow(WebView v, boolean dialog, boolean userGesture, android.os.Message resultMsg) {
+                if (m.equals("maps")) return false;
+                return super.onCreateWindow(v, dialog, userGesture, resultMsg);
+            }
             @Override public boolean onShowFileChooser(WebView v, android.webkit.ValueCallback<Uri[]> cb, FileChooserParams params) {
                 if (!m.equals("game") || floating) return false;
                 if (gameFileCallback != null) gameFileCallback.onReceiveValue(null);
@@ -914,13 +940,18 @@ public class MainActivity extends Activity implements LocationListener {
     /** "Аппаар нээх үү?" цонх гарвал "Веб дээр үзэх"-ийг нь дарж, вэбэд үлдэнэ. */
     private void dismissAppPrompt(final WebView v) {
         final String js =
-                "(function(){var w=['веб дээр','web version','continue on web','use web','stay in browser'];"
+                "(function(){if(location.protocol!=='https:'||['google.com','www.google.com','maps.google.com'].indexOf(location.hostname)<0)return 0;"
+                + "var w=['веб дээр','вэб дээр','вэбээр үргэлжлүүлэх','web version','continue on web','continue on the web','continue in browser','continue in your browser','use web','use the web version','stay in browser','stay on web'];"
                 + "var a=document.querySelectorAll('a,button,div[role=button]');"
-                + "for(var i=0;i<a.length;i++){var t=(a[i].innerText||'').trim().toLowerCase();"
-                + "for(var j=0;j<w.length;j++){if(t.indexOf(w[j])>-1){a[i].click();return 1}}}return 0})()";
+                + "for(var i=0;i<a.length;i++){var el=a[i],t=(el.innerText||el.getAttribute('aria-label')||'').trim().toLowerCase();"
+                + "if(!el.getClientRects().length||w.indexOf(t)<0)continue;"
+                + "var h=el.getAttribute('href');if(h&&(/^(intent:|market:|geo:|google[.]navigation:|comgooglemaps:)/i.test(h)||/play[.]google[.]com/i.test(h)))continue;"
+                + "el.click();return 1}return 0})()";
         for (int delay = 300; delay <= 3000; delay += 900) {
             ui.postDelayed(new Runnable() {
-                @Override public void run() { if (web == v) v.evaluateJavascript(js, null); }
+                @Override public void run() {
+                    if (web == v && mode.equals("maps") && isMapPage(v.getUrl())) v.evaluateJavascript(js, null);
+                }
             }, delay);
         }
     }
@@ -970,6 +1001,21 @@ public class MainActivity extends Activity implements LocationListener {
     }
 
     // ---------- газрын зураг / GPS ----------
+    // No ACTION_VIEW or external app launch is allowed from this mode.
+    private static boolean blockMapNavigation(String value) {
+        if (value == null || value.isEmpty()) return true;
+        Uri uri = Uri.parse(value);
+        String host = uri.getHost();
+        if (!"https".equalsIgnoreCase(uri.getScheme()) || host == null || uri.getUserInfo() != null) return true;
+        host = host.toLowerCase(java.util.Locale.ROOT);
+        // Block update/install storefronts, including subdomains and trailing DNS dots.
+        while (host.endsWith(".")) host = host.substring(0, host.length() - 1);
+        if (host.equals("play.google.com") || host.endsWith(".play.google.com")
+                || host.equals("market.android.com") || host.endsWith(".market.android.com")
+                || host.equals("apps.apple.com") || host.equals("itunes.apple.com")) return true;
+        return false;
+    }
+
     private static boolean isMapOrigin(String value) {
         if (value == null) return false;
         Uri uri = Uri.parse(value);
@@ -1061,10 +1107,6 @@ public class MainActivity extends Activity implements LocationListener {
             }
         });
         actions.addView(mapFollowButton);
-        boolean nativeMaps = getPackageManager().getLaunchIntentForPackage(GMAPS) != null;
-        actions.addView(mapButton(nativeMaps ? "Maps апп" : "Браузер", new View.OnClickListener() {
-            @Override public void onClick(View v) { openExternalMap(); }
-        }));
         mapControls.addView(actions);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP | Gravity.END);
         lp.setMargins(dp(8), dp(8), dp(8), 0);
@@ -1087,20 +1129,6 @@ public class MainActivity extends Activity implements LocationListener {
         button.setLayoutParams(lp);
         button.setOnClickListener(listener);
         return button;
-    }
-
-    private void openExternalMap() {
-        mapFollowing = false;
-        updateMapStatus();
-        try {
-            if (launch(GMAPS)) return;
-        } catch (Exception ignored) {}
-        try {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(mapUrl(null)));
-            startActivity(Intent.createChooser(intent, "Google Maps нээх"));
-        } catch (Exception ignored) {
-            toast("Google Maps апп эсвэл браузер олдсонгүй");
-        }
     }
 
     private boolean locationEnabled() {
