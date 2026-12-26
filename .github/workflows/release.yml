@@ -1,7 +1,7 @@
 name: Build MonDrive APK
 on:
   push:
-    branches: [main]
+    branches: [main, feature/device-licensing]
     paths-ignore: ['**.md']
   workflow_dispatch:
     inputs:
@@ -20,6 +20,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test licensing Worker
+        run: node --test licensing/tests/worker.test.mjs
       - name: Install Android build dependencies
         shell: bash
         run: |
@@ -41,6 +46,8 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          LICENSE_API_URL: ${{ vars.LICENSE_API_URL }}
+          LICENSE_PUBLIC_KEY: ${{ vars.LICENSE_PUBLIC_KEY }}
         shell: bash
         run: |
           set -euo pipefail
@@ -58,6 +65,15 @@ jobs:
             export KEYSTORE_PASS=android
             keytool -genkeypair -noprompt -storetype PKCS12 -keystore "$KEYSTORE" -alias mondrive -keyalg RSA -keysize 3072 -validity 3650 -storepass:env KEYSTORE_PASS -keypass:env KEYSTORE_PASS -dname "CN=MonDrive Test"
             echo '## Test-signed APK for a fresh install only' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [[ -z "$KEYSTORE_B64" || -z "$LICENSE_API_URL" || -z "$LICENSE_PUBLIC_KEY" ]]; then
+            if [[ "${{ inputs.publish }}" == 'true' ]]; then
+              echo "::error::Production licensing and stable signing must be configured."
+              exit 1
+            fi
+            export LICENSE_API_URL=https://license.invalid
+            export LICENSE_PUBLIC_KEY="$(openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 2>/dev/null | openssl pkey -pubout -outform DER | base64 -w0)"
+            echo '## Licensing CI only; NOT installable for production' >> "$GITHUB_STEP_SUMMARY"
           fi
           unset KEYSTORE_B64
           export VERSION_CODE=$((200 + GITHUB_RUN_NUMBER))
