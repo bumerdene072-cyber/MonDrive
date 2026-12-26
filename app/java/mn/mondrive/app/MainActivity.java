@@ -96,6 +96,8 @@ public class MainActivity extends Activity implements LocationListener {
     private TextView mapStatus;
     private Button mapFollowButton;
     private boolean mapFollowing, mapLoading, mapUpdatesRegistered, mapAutoReload;
+    private boolean mapRouteDesktop, mapRouteSwitchPending;
+    private long mapRouteSwitchAt = -10000L;
     private Location mapGps, mapNetwork, mapLastCenter;
     private long mapLastCenterAt;
     private static final long MAP_MAX_AGE_MS = 15000;
@@ -580,6 +582,8 @@ public class MainActivity extends Activity implements LocationListener {
         mapFollowing = false;
         mapLoading = false;
         mapAutoReload = false;
+        mapRouteDesktop = false;
+        mapRouteSwitchPending = false;
         mapLastCenter = null;
         if (mapControls != null) mapControls.setVisibility(View.GONE);
         clearGeoPrompt(true);
@@ -641,6 +645,8 @@ public class MainActivity extends Activity implements LocationListener {
     private void openWeb(String m, String url) {
         if (!isPage(m)) RadioService.stop(this);
         showContent(m);
+        final boolean routeDesktop = m.equals("maps") && isMapDirectionsPage(url);
+        if (m.equals("maps")) mapRouteDesktop = routeDesktop;
         final WebView w = new WebView(this);
         web = w;
         w.setBackgroundColor(BG);
@@ -670,9 +676,8 @@ public class MainActivity extends Activity implements LocationListener {
         }
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         if (m.equals("tvweb")) s.setUserAgentString(Config.YOUTUBE_TV_UA);
-        // Maps uses the real Android WebView user agent for mobile geolocation.
-        // Keep Catflix's existing desktop rendering unchanged.
-        if (m.equals("netflix")) s.setUserAgentString(desktopUa(s.getUserAgentString()));
+        // Preserve the tested mobile GPS view; request desktop browser rendering only for routes.
+        if (m.equals("netflix") || routeDesktop) s.setUserAgentString(desktopUa(s.getUserAgentString()));
         if (m.equals("maps")) {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
             // Keep Maps in this WebView; do not create popups or dispatch APK downloads.
@@ -704,13 +709,16 @@ public class MainActivity extends Activity implements LocationListener {
         CookieManager.getInstance().setAcceptThirdPartyCookies(w, true);
         w.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, android.webkit.WebResourceRequest request) {
-                if (m.equals("maps")) return blockMapNavigation(request.getUrl().toString());
+                if (m.equals("maps")) {
+                    String target = request.getUrl().toString();
+                    if (!request.isForMainFrame()) return blockMapNavigation(target);
+                    return handleMapNavigation(v, target);
+                }
                 return shouldOverrideUrlLoading(v, request.getUrl().toString());
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, String u) {
-                // Maps: consume all external-app schemes (including intent fallback URLs).
-                // HTTPS browser navigation stays in the existing WebView.
-                if (m.equals("maps")) return blockMapNavigation(u);
+                // Maps: convert recognized route links to in-app HTTPS previews, never start another app.
+                if (m.equals("maps")) return handleMapNavigation(v, u);
                 // "Аппыг суулга/нээх" рүү үсрэхээс сэргийлнэ. Бүх зүйл вэбэд үлдэнэ.
                 if (m.equals("spotify") && !(u.startsWith("https://") || u.startsWith("http://"))) return true;
                 if (u.startsWith("market:") || u.contains("play.google.com")) return true;
@@ -728,6 +736,13 @@ public class MainActivity extends Activity implements LocationListener {
                 }
                 return true; // бусад апп руу автоматаар үсрэхгүй
             }
+            @Override public void doUpdateVisitedHistory(WebView v, String u, boolean reload) {
+                super.doUpdateVisitedHistory(v, u, reload);
+                if (m.equals("maps") && web == v && !routeDesktop && isMapDirectionsPage(u)) {
+                    mapFollowing = false;
+                    queueMapRoute(v, routePreviewUrl(u));
+                }
+            }
             @Override public void onPageStarted(WebView v, String u, Bitmap i) {
                 if (web != v) return;
                 progress.setVisibility(View.VISIBLE);
@@ -742,7 +757,7 @@ public class MainActivity extends Activity implements LocationListener {
                         return;
                     }
                     mapLoading = true;
-                    if (!isMapPage(u)) mapFollowing = false;
+                    if (!isMapPage(u) || isMapDirectionsPage(u)) mapFollowing = false;
                     updateMapStatus();
                 }
             }
@@ -752,6 +767,7 @@ public class MainActivity extends Activity implements LocationListener {
                     mapLoading = false;
                     if (isMapPage(u)) {
                         dismissAppPrompt(v);
+                        if (!routeDesktop && isMapDirectionsPage(u)) queueMapRoute(v, routePreviewUrl(u));
                         // Automatic recenter operations must not fill the back history.
                         if (mapAutoReload && mapFollowing) v.clearHistory();
                     } else mapFollowing = false;
@@ -847,7 +863,7 @@ public class MainActivity extends Activity implements LocationListener {
         stage.addView(w, 0, new FrameLayout.LayoutParams(MATCH, MATCH));
         w.requestFocus();
         if (m.equals("maps")) {
-            mapFollowing = hasMapPermission(); // touch or the stop button returns to interactive browsing
+            mapFollowing = !routeDesktop && hasMapPermission(); // routes must not be replaced by GPS recentering
             mapLastCenterAt = 0;
             mapLoading = true;
             mapControls.setVisibility(View.VISIBLE);
@@ -1046,6 +1062,165 @@ public class MainActivity extends Activity implements LocationListener {
         return url.build().toString();
     }
 
+    private static boolean isMapDirectionsPage(String value) {
+        if (!isMapPage(value)) return false;
+        Uri uri = Uri.parse(value);
+        String path = uri.getPath();
+        return "/maps/dir".equals(path) || (path != null && path.startsWith("/maps/dir/"))
+                || uri.getQueryParameter("daddr") != null;
+    }
+
+    /** Official Maps URL; do not request native turn-by-turn navigation. */
+    private static String mapDirectionsUrl(Location origin, String destination) {
+        Uri.Builder b = Uri.parse("https://www.google.com/maps/dir/").buildUpon()
+                .appendQueryParameter("api", "1").appendQueryParameter("travelmode", "driving")
+                .appendQueryParameter("hl", "mn");
+        if (origin != null) b.appendQueryParameter("origin", String.format(java.util.Locale.US,
+                "%.6f,%.6f", origin.getLatitude(), origin.getLongitude()));
+        if (destination != null && !destination.trim().isEmpty()) b.appendQueryParameter("destination", destination.trim());
+        return b.build().toString();
+    }
+
+    private String routePreviewUrl(String value) {
+        if (!isMapDirectionsPage(value) || blockMapNavigation(value)) return null;
+        Uri uri = Uri.parse(value);
+        // A public HTTPS route link may request an app-only navigation action. Remove that parameter.
+        String oldDestination = uri.getQueryParameter("daddr");
+        if (oldDestination != null && !oldDestination.trim().isEmpty()) {
+            Uri.Builder b = Uri.parse("https://www.google.com/maps/dir/").buildUpon()
+                    .appendQueryParameter("api", "1").appendQueryParameter("travelmode", "driving")
+                    .appendQueryParameter("hl", "mn").appendQueryParameter("destination", oldDestination);
+            String start = uri.getQueryParameter("saddr");
+            if (start != null && !start.trim().isEmpty()) b.appendQueryParameter("origin", start);
+            else {
+                Location fix = bestMapFix();
+                if (fix != null) b.appendQueryParameter("origin", String.format(java.util.Locale.US,"%.6f,%.6f",fix.getLatitude(),fix.getLongitude()));
+            }
+            return b.build().toString();
+        }
+        Uri.Builder b = uri.buildUpon().clearQuery();
+        for (String name : uri.getQueryParameterNames()) {
+            if ("dir_action".equalsIgnoreCase(name)) continue;
+            for (String item : uri.getQueryParameters(name)) b.appendQueryParameter(name, item);
+        }
+        if (uri.getQueryParameter("destination") != null && uri.getQueryParameter("origin") == null) {
+            Location fix = bestMapFix();
+            if (fix != null) b.appendQueryParameter("origin", String.format(java.util.Locale.US,"%.6f,%.6f",fix.getLatitude(),fix.getLongitude()));
+        }
+        return b.build().toString();
+    }
+
+    private String mapAppRoute(String value) {
+        try {
+            if (value == null || value.length() > 8192) return null;
+            Uri uri = Uri.parse(value);
+            String scheme = uri.getScheme();
+            if ("intent".equalsIgnoreCase(scheme)) {
+                // Parse only data; never send this Intent or allow arbitrary fallback hosts.
+                Intent intent = Intent.parseUri(value, Intent.URI_INTENT_SCHEME);
+                String fallback = intent.getStringExtra("browser_fallback_url");
+                String safe = routePreviewUrl(fallback);
+                if (safe != null) return safe;
+                String data = intent.getDataString();
+                if (data == null || "intent".equalsIgnoreCase(Uri.parse(data).getScheme())) return null;
+                if (isMapDirectionsPage(data)) return routePreviewUrl(data);
+                uri = Uri.parse(data);
+                scheme = uri.getScheme();
+            }
+            if ("google.navigation".equalsIgnoreCase(scheme)) {
+                String params = uri.getEncodedSchemeSpecificPart();
+                if (params == null) return null;
+                if (params.startsWith("?")) params = params.substring(1);
+                String dest = Uri.parse("https://www.google.com/?" + params).getQueryParameter("q");
+                return validMapDestination(dest) ? mapDirectionsUrl(bestMapFix(), dest) : null;
+            }
+            if ("comgooglemaps".equalsIgnoreCase(scheme) && uri.isHierarchical()) {
+                String dest = uri.getQueryParameter("daddr");
+                return validMapDestination(dest) ? mapDirectionsUrl(bestMapFix(), dest) : null;
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    private static boolean validMapDestination(String dest) {
+        return dest != null && !dest.trim().isEmpty() && dest.length() <= 500
+                && dest.indexOf('\n') < 0 && dest.indexOf('\r') < 0;
+    }
+
+    private boolean handleMapNavigation(WebView view, String target) {
+        if (web != view || !mode.equals("maps")) return true;
+        if (!blockMapNavigation(target)) {
+            if (isMapDirectionsPage(target)) {
+                mapFollowing = false;
+                updateMapStatus();
+                if (!mapRouteDesktop || Uri.parse(target).getQueryParameter("dir_action") != null) {
+                    queueMapRoute(view, routePreviewUrl(target));
+                    return true;
+                }
+            }
+            return false;
+        }
+        String route = mapAppRoute(target);
+        if (route != null) queueMapRoute(view, route);
+        return true; // external apps, stores and popup/download routes remain blocked
+    }
+
+    private void queueMapRoute(final WebView source, final String route) {
+        if (route == null || !isMapDirectionsPage(route) || blockMapNavigation(route)
+                || mapRouteSwitchPending || web != source) return;
+        if (mapRouteDesktop && (route.equals(source.getUrl())
+                || SystemClock.elapsedRealtime() - mapRouteSwitchAt < 2500L)) return;
+        mapFollowing = false;
+        mapRouteSwitchPending = true;
+        mapRouteSwitchAt = SystemClock.elapsedRealtime();
+        updateMapStatus();
+        ui.post(new Runnable() {
+            @Override public void run() {
+                if (web == source && mode.equals("maps")) {
+                    if (mapRouteDesktop) {
+                        mapRouteSwitchPending = false;
+                        mapLoading = true;
+                        source.loadUrl(route);
+                    } else openWeb("maps", route);
+                } else mapRouteSwitchPending = false;
+            }
+        });
+    }
+
+    private void openRouteInput() {
+        if (moving) { toast("Зогссон үедээ очих газрын нэрээ оруулна уу"); return; }
+        if (floating) {
+            openWeb("maps", mapDirectionsUrl(bestMapFix(), null));
+            return;
+        }
+        final android.widget.EditText destination = new android.widget.EditText(this);
+        destination.setSingleLine(true);
+        destination.setHint("Газрын нэр, хаяг эсвэл координат");
+        destination.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        destination.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(500)});
+        final android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+                .setTitle("Очих газар").setMessage("Одоогийн GPS байршлаас автомашины маршрутыг харуулна.")
+                .setView(destination).setNegativeButton("Болих", null)
+                .setPositiveButton("Маршрут", null).create();
+        dialog.setOnShowListener(new android.content.DialogInterface.OnShowListener() {
+            @Override public void onShow(android.content.DialogInterface d) {
+                dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        if (moving) { dialog.dismiss(); toast("Зогссон үедээ маршрутаа сонгоно уу"); return; }
+                        String dest = destination.getText().toString().trim();
+                        if (!validMapDestination(dest)) { destination.setError("Очих газраа оруулна уу"); return; }
+                        String route = mapDirectionsUrl(bestMapFix(), dest);
+                        dialog.dismiss();
+                        openWeb("maps", route);
+                    }
+                });
+            }
+        });
+        if (dialog.getWindow() != null) dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+        destination.requestFocus();
+        dialog.show();
+    }
+
     private boolean hasMapPermission() {
         return hasLocation() || checkPermission(Manifest.permission.ACCESS_COARSE_LOCATION,
                 android.os.Process.myPid(), android.os.Process.myUid()) == PackageManager.PERMISSION_GRANTED;
@@ -1080,6 +1255,10 @@ public class MainActivity extends Activity implements LocationListener {
         LinearLayout actions = new LinearLayout(this);
         mapFollowButton = mapButton("GPS дагах", new View.OnClickListener() {
             @Override public void onClick(View v) {
+                if (mapRouteDesktop || (web != null && isMapDirectionsPage(web.getUrl()))) {
+                    openWeb("maps", mapUrl(bestMapFix()));
+                    return;
+                }
                 if (mapFollowing) {
                     mapFollowing = false;
                     updateMapStatus();
@@ -1109,6 +1288,9 @@ public class MainActivity extends Activity implements LocationListener {
             }
         });
         actions.addView(mapFollowButton);
+        actions.addView(mapButton("Чиглэл", new View.OnClickListener() {
+            @Override public void onClick(View v) { openRouteInput(); }
+        }));
         mapControls.addView(actions);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP | Gravity.END);
         lp.setMargins(dp(8), dp(8), dp(8), 0);
@@ -1224,14 +1406,14 @@ public class MainActivity extends Activity implements LocationListener {
         else status = (LocationManager.GPS_PROVIDER.equals(fix.getProvider()) ? "GPS" : "Сүлжээ")
                 + " • ±" + Math.round(fix.getAccuracy()) + " м";
         mapStatus.setText(status);
-        mapFollowButton.setText(mapFollowing ? "Дагахыг зогсоох" : "GPS дагах");
+        mapFollowButton.setText(mapRouteDesktop ? "Газрын зураг" : mapFollowing ? "Дагахыг зогсоох" : "GPS дагах");
     }
 
     // Optional map-only follow mode: recent measured coordinates, official Maps URL,
     // and rate-limited recentering. It is not turn-by-turn navigation.
     private void recenterMap() {
-        if (!mapFollowing || mapLoading || web == null || !mode.equals("maps") || !(visible || floating)
-                || !isMapPage(web.getUrl())) return;
+        if (!mapFollowing || mapRouteDesktop || mapLoading || web == null || !mode.equals("maps") || !(visible || floating)
+                || !isMapPage(web.getUrl()) || isMapDirectionsPage(web.getUrl())) return;
         Location fix = bestMapFix();
         if (fix == null) return;
         long now = SystemClock.elapsedRealtime();
