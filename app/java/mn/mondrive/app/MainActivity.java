@@ -90,6 +90,18 @@ public class MainActivity extends Activity implements LocationListener {
     private WebChromeClient.CustomViewCallback fullscreenCallback;
     private GeolocationPermissions.Callback geoCallback;
     private String geoOrigin;
+    private WebView geoWeb;
+    private boolean locationPermissionPending;
+    // Maps location is intentionally separate from the GPS speed/movement guard.
+    private LinearLayout mapControls;
+    private TextView mapStatus;
+    private Button mapFollowButton;
+    private boolean mapFollowing, mapLoading, mapUpdatesRegistered, mapAutoReload;
+    private Location mapGps, mapNetwork, mapLastCenter;
+    private long mapLastCenterAt;
+    private static final long MAP_MAX_AGE_MS = 15000;
+    private static final long MAP_RECENTER_MS = 12000;
+    private static final float MAP_RECENTER_METERS = 75f;
 
     private String mode = "home";     // home | youtube | tvweb | maps | zurhai | weather | valut | netflix | tv
     private String fallbackPage;
@@ -120,12 +132,7 @@ public class MainActivity extends Activity implements LocationListener {
         Updater.listener = new Updater.Listener() {
             @Override public void onUpdate() { pushState(); }
         };
-        if (!hasLocation()) {
-            if (Build.VERSION.SDK_INT >= 23) {
-                requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
-                        Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION);
-            }
-        }
+        if (!hasLocation()) requestLocationAccess();
         refreshChannels();
     }
 
@@ -138,6 +145,7 @@ public class MainActivity extends Activity implements LocationListener {
         if (web != null) web.onResume();
         if (video != null) video.start();
         startLocation();
+        if (mode.equals("maps")) startMapLocation();
         if (SystemClock.elapsedRealtime() - lastCheck > UPDATE_EVERY) {
             lastCheck = SystemClock.elapsedRealtime();
             Updater.check(this);
@@ -152,6 +160,7 @@ public class MainActivity extends Activity implements LocationListener {
         Updater.foreground = false;
         CookieManager.getInstance().flush(); // нэвтрэлтийг хадгална
         if (floating) return; // цонхонд үргэлжлүүлэн ажиллана
+        stopMapLocation();
         if (web != null) web.onPause();
         if (video != null) video.pause();
         home.onPause();
@@ -187,6 +196,10 @@ public class MainActivity extends Activity implements LocationListener {
         } else if (mode.equals("tvweb")) {
             key(KeyEvent.KEYCODE_ESCAPE);
         } else if (web != null && web.canGoBack()) {
+            if (mode.equals("maps")) {
+                mapFollowing = false;
+                updateMapStatus();
+            }
             web.goBack();
         } else if (!mode.equals("home")) {
             goHome();
@@ -257,6 +270,7 @@ public class MainActivity extends Activity implements LocationListener {
         FrameLayout.LayoutParams dl = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM | Gravity.END);
         dl.setMargins(0, 0, dp(20), dp(20));
         stage.addView(dpad, dl);
+        buildMapControls();
         root.addView(content, new FrameLayout.LayoutParams(MATCH, MATCH));
 
         guard = buildGuard();
@@ -563,6 +577,13 @@ public class MainActivity extends Activity implements LocationListener {
 
     private void closeContent() {
         ui.removeCallbacks(keepPlaying);
+        stopMapLocation();
+        mapFollowing = false;
+        mapLoading = false;
+        mapAutoReload = false;
+        mapLastCenter = null;
+        if (mapControls != null) mapControls.setVisibility(View.GONE);
+        clearGeoPrompt(true);
         hideFullscreen();
         fallbackPage = null;
         if (web != null) {
@@ -650,8 +671,22 @@ public class MainActivity extends Activity implements LocationListener {
         }
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         if (m.equals("tvweb")) s.setUserAgentString(Config.YOUTUBE_TV_UA);
-        // Netflix, Maps-д компьютерийн хувилбар: "аппаар нээх үү?" цонх гарахгүй.
-        if (m.equals("netflix") || m.equals("maps")) s.setUserAgentString(desktopUa(s.getUserAgentString()));
+        // Maps uses the real Android WebView user agent for mobile geolocation.
+        // Keep Catflix's existing desktop rendering unchanged.
+        if (m.equals("netflix")) s.setUserAgentString(desktopUa(s.getUserAgentString()));
+        if (m.equals("maps")) {
+            s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+            w.setOnTouchListener(new View.OnTouchListener() {
+                @Override public boolean onTouch(View v, MotionEvent event) {
+                    // Never reload over a user search, pan, zoom or directions interaction.
+                    if (event.getActionMasked() == MotionEvent.ACTION_DOWN && mapFollowing) {
+                        mapFollowing = false;
+                        updateMapStatus();
+                    }
+                    return false;
+                }
+            });
+        }
         if (m.equals("spotify")) {
             s.setUserAgentString(desktopUa(s.getUserAgentString()).replace("X11; Linux x86_64", "Windows NT 10.0; Win64; x64"));
             w.setLayerType(View.LAYER_TYPE_HARDWARE, null);
@@ -678,10 +713,27 @@ public class MainActivity extends Activity implements LocationListener {
                 }
                 return true; // бусад апп руу автоматаар үсрэхгүй
             }
-            @Override public void onPageStarted(WebView v, String u, Bitmap i) { progress.setVisibility(View.VISIBLE); }
+            @Override public void onPageStarted(WebView v, String u, Bitmap i) {
+                if (web != v) return;
+                progress.setVisibility(View.VISIBLE);
+                if (m.equals("maps")) {
+                    mapLoading = true;
+                    if (!isMapPage(u)) mapFollowing = false;
+                    updateMapStatus();
+                }
+            }
             @Override public void onPageFinished(WebView v, String u) {
                 progress.setVisibility(View.GONE);
-                if (m.equals("maps")) dismissAppPrompt(v);
+                if (m.equals("maps") && web == v) {
+                    mapLoading = false;
+                    if (isMapPage(u)) {
+                        dismissAppPrompt(v);
+                        // Automatic recenter operations must not fill the back history.
+                        if (mapAutoReload && mapFollowing) v.clearHistory();
+                    } else mapFollowing = false;
+                    mapAutoReload = false;
+                    updateMapStatus();
+                }
                 if (m.equals("netflix")) {
                     String host = Uri.parse(u).getHost();
                     if (host != null && (host.equalsIgnoreCase("catflix.mov") || host.toLowerCase(java.util.Locale.ROOT).endsWith(".catflix.mov"))) {
@@ -724,20 +776,22 @@ public class MainActivity extends Activity implements LocationListener {
             @Override public void onShowCustomView(View v, CustomViewCallback cb) { showFullscreen(v, cb); }
             @Override public void onHideCustomView() { hideFullscreen(); }
             @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
-                boolean google = Uri.parse(origin).getHost() != null
-                        && (Uri.parse(origin).getHost().equals("google.com") || Uri.parse(origin).getHost().endsWith(".google.com"));
-                if (!google) {
+                if (web != w || !m.equals("maps") || !isMapOrigin(origin) || !isMapPage(w.getUrl())) {
                     cb.invoke(origin, false, false);
-                } else if (hasLocation() || Build.VERSION.SDK_INT < 23) {
+                } else if (hasMapPermission()) {
                     cb.invoke(origin, true, false);
-                } else if (floating) {
+                } else if (floating || Build.VERSION.SDK_INT < 23) {
                     cb.invoke(origin, false, false);
                 } else {
+                    clearGeoPrompt(true);
                     geoCallback = cb;
                     geoOrigin = origin;
-                    requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
-                            Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION);
+                    geoWeb = w;
+                    requestLocationAccess();
                 }
+            }
+            @Override public void onGeolocationPermissionsHidePrompt() {
+                if (geoWeb == w) clearGeoPrompt(false);
             }
             // Цонхны горимд Activity далд байгаа тул цонх нь харагдахгүй, хуудас гацахаас сэргийлнэ.
             @Override public boolean onJsAlert(WebView v, String u, String msg, JsResult r) {
@@ -764,6 +818,14 @@ public class MainActivity extends Activity implements LocationListener {
         });
         stage.addView(w, 0, new FrameLayout.LayoutParams(MATCH, MATCH));
         w.requestFocus();
+        if (m.equals("maps")) {
+            mapFollowing = hasMapPermission(); // touch or the stop button returns to interactive browsing
+            mapLastCenterAt = 0;
+            mapLoading = true;
+            mapControls.setVisibility(View.VISIBLE);
+            startMapLocation();
+            if (!hasMapPermission() && !floating) requestLocationAccess();
+        }
         w.loadUrl(url);
     }
 
@@ -907,6 +969,251 @@ public class MainActivity extends Activity implements LocationListener {
         return true;
     }
 
+    // ---------- газрын зураг / GPS ----------
+    private static boolean isMapOrigin(String value) {
+        if (value == null) return false;
+        Uri uri = Uri.parse(value);
+        String host = uri.getHost();
+        return "https".equalsIgnoreCase(uri.getScheme()) && (uri.getPort() == -1 || uri.getPort() == 443)
+                && ("www.google.com".equalsIgnoreCase(host) || "maps.google.com".equalsIgnoreCase(host)
+                || "google.com".equalsIgnoreCase(host));
+    }
+
+    private static boolean isMapPage(String value) {
+        if (!isMapOrigin(value)) return false;
+        Uri uri = Uri.parse(value);
+        String path = uri.getPath();
+        return "maps.google.com".equalsIgnoreCase(uri.getHost()) || "/maps".equals(path)
+                || (path != null && path.startsWith("/maps/"));
+    }
+
+    private static String mapUrl(Location location) {
+        Uri.Builder url = Uri.parse("https://www.google.com/maps/@").buildUpon()
+                .appendQueryParameter("api", "1").appendQueryParameter("map_action", "map")
+                .appendQueryParameter("layer", "traffic").appendQueryParameter("hl", "mn");
+        if (location != null) {
+            url.appendQueryParameter("center", String.format(java.util.Locale.US, "%.6f,%.6f",
+                    location.getLatitude(), location.getLongitude())).appendQueryParameter("zoom", "16");
+        }
+        return url.build().toString();
+    }
+
+    private boolean hasMapPermission() {
+        return hasLocation() || checkPermission(Manifest.permission.ACCESS_COARSE_LOCATION,
+                android.os.Process.myPid(), android.os.Process.myUid()) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void requestLocationAccess() {
+        if (Build.VERSION.SDK_INT < 23 || locationPermissionPending || floating) return;
+        locationPermissionPending = true;
+        requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
+                Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOCATION);
+    }
+
+    private void clearGeoPrompt(boolean deny) {
+        GeolocationPermissions.Callback callback = geoCallback;
+        String origin = geoOrigin;
+        geoCallback = null;
+        geoOrigin = null;
+        geoWeb = null;
+        if (deny && callback != null) callback.invoke(origin, false, false);
+    }
+
+    private void buildMapControls() {
+        mapControls = new LinearLayout(this);
+        mapControls.setOrientation(LinearLayout.VERTICAL);
+        mapControls.setPadding(dp(8), dp(6), dp(8), dp(6));
+        mapControls.setBackground(rounded(0xE610191B, 12));
+        mapStatus = new TextView(this);
+        mapStatus.setTextColor(TEXT);
+        mapStatus.setTextSize(12);
+        mapStatus.setGravity(Gravity.CENTER);
+        mapControls.addView(mapStatus, new LinearLayout.LayoutParams(MATCH, WRAP));
+        LinearLayout actions = new LinearLayout(this);
+        mapFollowButton = mapButton("GPS дагах", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (mapFollowing) {
+                    mapFollowing = false;
+                    updateMapStatus();
+                    return;
+                }
+                if (!hasMapPermission()) {
+                    if (!floating) requestLocationAccess();
+                    else toast("Үндсэн цонхонд GPS зөвшөөрөл өгнө үү");
+                    return;
+                }
+                if (!locationEnabled()) {
+                    toast("Төхөөрөмжийн Location тохиргоог асаана уу");
+                    if (!floating) {
+                        try { startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)); }
+                        catch (Exception ignored) {}
+                    }
+                    return;
+                }
+                mapFollowing = true;
+                mapLastCenter = null;
+                mapLastCenterAt = 0;
+                if (!isMapPage(web == null ? null : web.getUrl()) && web != null) {
+                    web.loadUrl(mapUrl(null));
+                }
+                recenterMap();
+                updateMapStatus();
+            }
+        });
+        actions.addView(mapFollowButton);
+        boolean nativeMaps = getPackageManager().getLaunchIntentForPackage(GMAPS) != null;
+        actions.addView(mapButton(nativeMaps ? "Maps апп" : "Браузер", new View.OnClickListener() {
+            @Override public void onClick(View v) { openExternalMap(); }
+        }));
+        mapControls.addView(actions);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP | Gravity.END);
+        lp.setMargins(dp(8), dp(8), dp(8), 0);
+        stage.addView(mapControls, lp);
+        mapControls.setVisibility(View.GONE);
+    }
+
+    private Button mapButton(String name, View.OnClickListener listener) {
+        Button button = new Button(this);
+        button.setText(name);
+        button.setAllCaps(false);
+        button.setTextColor(TEXT);
+        button.setTextSize(12);
+        button.setMinWidth(0);
+        button.setMinimumWidth(0);
+        button.setPadding(dp(10), 0, dp(10), 0);
+        button.setBackground(rounded(PANEL, 8));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(WRAP, dp(42));
+        lp.setMargins(dp(2), dp(4), dp(2), 0);
+        button.setLayoutParams(lp);
+        button.setOnClickListener(listener);
+        return button;
+    }
+
+    private void openExternalMap() {
+        mapFollowing = false;
+        updateMapStatus();
+        try {
+            if (launch(GMAPS)) return;
+        } catch (Exception ignored) {}
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(mapUrl(null)));
+            startActivity(Intent.createChooser(intent, "Google Maps нээх"));
+        } catch (Exception ignored) {
+            toast("Google Maps апп эсвэл браузер олдсонгүй");
+        }
+    }
+
+    private boolean locationEnabled() {
+        LocationManager manager = (LocationManager) getSystemService(LOCATION_SERVICE);
+        try {
+            return manager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+                    || manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
+        } catch (Exception ignored) { return false; }
+    }
+
+    private final LocationListener mapListener = new LocationListener() {
+        @Override public void onLocationChanged(Location location) {
+            if (!mode.equals("maps") || !(visible || floating) || !hasMapPermission()) return;
+            if (!freshMapFix(location)) return;
+            if (LocationManager.GPS_PROVIDER.equals(location.getProvider())) mapGps = new Location(location);
+            else if (LocationManager.NETWORK_PROVIDER.equals(location.getProvider())) mapNetwork = new Location(location);
+            updateMapStatus();
+            recenterMap();
+        }
+        @Override public void onStatusChanged(String provider, int status, Bundle extras) {}
+        @Override public void onProviderEnabled(String provider) { updateMapStatus(); }
+        @Override public void onProviderDisabled(String provider) {
+            if (LocationManager.GPS_PROVIDER.equals(provider)) mapGps = null;
+            if (LocationManager.NETWORK_PROVIDER.equals(provider)) mapNetwork = null;
+            updateMapStatus();
+        }
+    };
+
+    private static boolean freshMapFix(Location location) {
+        if (location == null || !location.hasAccuracy() || location.getAccuracy() <= 0
+                || location.getAccuracy() > 2000 || Float.isNaN(location.getAccuracy())) return false;
+        double lat = location.getLatitude(), lon = location.getLongitude();
+        if (Double.isNaN(lat) || Double.isNaN(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return false;
+        long age = SystemClock.elapsedRealtime() - location.getElapsedRealtimeNanos() / 1000000L;
+        return age >= 0 && age <= MAP_MAX_AGE_MS;
+    }
+
+    private Location bestMapFix() {
+        if (!hasMapPermission() || !locationEnabled()) return null;
+        if (freshMapFix(mapGps) && hasLocation()) return mapGps;
+        if (freshMapFix(mapNetwork)) return mapNetwork;
+        return null;
+    }
+
+    private void startMapLocation() {
+        if (!mode.equals("maps") || !(visible || floating)) return;
+        if (hasMapPermission() && !mapUpdatesRegistered) {
+            LocationManager lm = (LocationManager) getSystemService(LOCATION_SERVICE);
+            // The network provider is for Maps only; it cannot update the motion guard.
+            String[] providers = hasLocation() ? new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER}
+                    : new String[]{LocationManager.NETWORK_PROVIDER};
+            for (String provider : providers) {
+                try {
+                    if (!lm.getAllProviders().contains(provider)) continue;
+                    lm.requestLocationUpdates(provider, 1000L, 0f, mapListener, Looper.getMainLooper());
+                    mapUpdatesRegistered = true;
+                } catch (RuntimeException ignored) {}
+            }
+        }
+        ui.removeCallbacks(mapPulse);
+        ui.post(mapPulse);
+    }
+
+    private void stopMapLocation() {
+        ui.removeCallbacks(mapPulse);
+        if (mapUpdatesRegistered) {
+            try { ((LocationManager) getSystemService(LOCATION_SERVICE)).removeUpdates(mapListener); }
+            catch (RuntimeException ignored) {}
+        }
+        mapUpdatesRegistered = false;
+        mapGps = null;
+        mapNetwork = null;
+    }
+
+    private final Runnable mapPulse = new Runnable() {
+        @Override public void run() {
+            if (!mode.equals("maps") || !(visible || floating)) return;
+            updateMapStatus();
+            recenterMap();
+            ui.postDelayed(this, 2000L);
+        }
+    };
+
+    private void updateMapStatus() {
+        if (mapStatus == null || !mode.equals("maps")) return;
+        Location fix = bestMapFix();
+        String status;
+        if (!hasMapPermission()) status = "GPS: зөвшөөрөл шаардлагатай";
+        else if (!locationEnabled()) status = "GPS: унтраалттай";
+        else if (fix == null) status = "GPS: шинэ байршил хүлээж байна";
+        else status = (LocationManager.GPS_PROVIDER.equals(fix.getProvider()) ? "GPS" : "Сүлжээ")
+                + " • ±" + Math.round(fix.getAccuracy()) + " м";
+        mapStatus.setText(status);
+        mapFollowButton.setText(mapFollowing ? "Дагахыг зогсоох" : "GPS дагах");
+    }
+
+    // Optional map-only follow mode: recent measured coordinates, official Maps URL,
+    // and rate-limited recentering. It is not turn-by-turn navigation.
+    private void recenterMap() {
+        if (!mapFollowing || mapLoading || web == null || !mode.equals("maps") || !(visible || floating)
+                || !isMapPage(web.getUrl())) return;
+        Location fix = bestMapFix();
+        if (fix == null) return;
+        long now = SystemClock.elapsedRealtime();
+        if (mapLastCenter != null && (now - mapLastCenterAt < MAP_RECENTER_MS
+                || fix.distanceTo(mapLastCenter) < Math.max(MAP_RECENTER_METERS, fix.getAccuracy()))) return;
+        mapLastCenter = new Location(fix);
+        mapLastCenterAt = now;
+        mapLoading = true;
+        mapAutoReload = true;
+        web.loadUrl(mapUrl(fix));
+    }
+
     // ---------- хөдөлгөөний хамгаалалт ----------
 
     private boolean hasLocation() {
@@ -971,12 +1278,25 @@ public class MainActivity extends Activity implements LocationListener {
     };
 
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
+        super.onRequestPermissionsResult(code, p, r);
         if (code != REQ_LOCATION) return;
-        if (visible || floating) startLocation();
-        if (geoCallback != null) {
-            geoCallback.invoke(geoOrigin, hasLocation(), false);
-            geoCallback = null;
+        locationPermissionPending = false;
+        if (visible || floating) {
+            startLocation();
+            if (mode.equals("maps")) {
+                stopMapLocation();
+                startMapLocation();
+            }
         }
+        if (geoCallback != null) {
+            boolean allow = geoWeb == web && web != null && mode.equals("maps")
+                    && isMapOrigin(geoOrigin) && isMapPage(web.getUrl()) && hasMapPermission();
+            GeolocationPermissions.Callback callback = geoCallback;
+            String origin = geoOrigin;
+            clearGeoPrompt(false);
+            callback.invoke(origin, allow, false);
+        }
+        updateMapStatus();
     }
 
     // ---------- сувгийн жагсаалт ----------
@@ -1104,7 +1424,7 @@ public class MainActivity extends Activity implements LocationListener {
                 @Override public void run() {
                     if (what.equals("youtube")) openWeb("youtube", Config.YOUTUBE);
                     else if (what.equals("youtubetv")) openWeb("tvweb", Config.YOUTUBE_TV);
-                    else if (what.equals("maps")) openWeb("maps", Config.MAPS);
+                    else if (what.equals("maps")) openWeb("maps", mapUrl(null));
                     else if (what.equals("spotify")) openSpotify();
                     else if (what.equals("zurhai")) openWeb("zurhai", "https://gogo.mn/horoscope");
                     else if (what.equals("weather")) openWeb("weather", Config.WEATHER);
