@@ -17,7 +17,7 @@
     return !!document.querySelector('dialog[open],[role="dialog"][aria-modal="true"]');
   }
   function fixViewport() {
-    if (!(widthPx > 0)) return;
+    if (!(widthPx > 0) || window.__mondriveCatflixPlayerActive) return;
     var normal = profile !== 'phone' || openDialog();
     var width = Math.max(240, Math.round(widthPx / (window.devicePixelRatio || 1)));
     var target = Math.min(width, 420);
@@ -36,6 +36,8 @@
     profile=requestedProfile==='phone'?'phone':'adaptive';
     fixViewport();
   };
+
+  window.__mondriveCatflixRestoreViewport = function () { lastViewport = ''; fixViewport(); };
 
   function addStyle(css, after) {
     if (!css) return;
