@@ -1,190 +1,106 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="mn">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MonDrive тоглоом</title>
 <style>
-:root{--bg:#10191b;--panel:#1b282b;--text:#e9eee9;--dim:#9fb0ad;--amber:#f0a83c;--p1:#f0a83c;--p2:#4ea1f0}
-*{box-sizing:border-box;margin:0;-webkit-user-select:none;user-select:none}
-html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:400 18px system-ui,"Noto Sans",sans-serif}
-#lobby{height:100%;display:flex;flex-direction:column;padding:28px 34px}
-.ltop{display:flex;align-items:center;gap:16px;margin-bottom:8px}
-.ltop h1{font-size:30px;font-weight:600}
-.hint{color:var(--dim);font-size:17px;margin-bottom:18px}
-.qrs{display:flex;gap:22px;margin-bottom:22px}
-.qr{background:var(--panel);border-radius:18px;padding:18px;display:flex;flex-direction:column;align-items:center;gap:10px;min-width:210px}
-.qr .pl{font-size:19px;font-weight:600}
-.qr .pl.p1{color:var(--p1)}.qr .pl.p2{color:var(--p2)}
-.qr .box{background:#fff;border-radius:12px;padding:10px;width:170px;height:170px;display:flex;align-items:center;justify-content:center}
-.qr .box img,.qr .box svg{width:100%;height:100%;image-rendering:pixelated}
-.qr .st{font-size:15px;color:var(--dim)}
-.qr .st.ok{color:#5ec07a}
-.net{color:var(--dim);font-size:16px;margin-bottom:20px}
-.net b{color:var(--text);font-variant-numeric:tabular-nums}
-.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;overflow-y:auto}
-.game{background:var(--panel);border-radius:16px;padding:22px;cursor:pointer;border:3px solid transparent}
-.game.sel{border-color:var(--amber)}
-.game h3{font-size:23px;font-weight:600;margin-bottom:6px}
-.game p{color:var(--dim);font-size:16px}
-#play{position:fixed;inset:0;background:#000;display:none}
-canvas{display:block;width:100%;height:100%}
-#over{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(6,11,12,.72);text-align:center}
-#over h2{font-size:40px;font-weight:700;margin-bottom:10px}
-#over p{color:var(--dim);font-size:20px}
-.qrs{gap:8px}.qr{min-width:0;flex:1;padding:8px}.qr .box{width:100%;height:auto;aspect-ratio:1;max-width:130px}.qr .pl,.qr .st{font-size:12px}#lobby{padding:12px}.games{min-height:0;flex:1}</style>
+:root{--bg:#10191b;--panel:#1b282b;--line:#344347;--text:#edf1ee;--dim:#a9b8b3;--amber:#f0a83c}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font:400 17px system-ui,Arial,sans-serif}
+body{padding:16px;overscroll-behavior:contain}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
+h1{font-size:25px;margin:0;font-weight:700}header span{font-size:14px;color:var(--dim);white-space:nowrap}
+.games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.card{min-width:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;overflow:hidden;text-decoration:none;background:var(--panel);color:var(--text);outline:0;transition:border-color .12s}
+.card:focus,.card.sel{border-color:var(--amber);box-shadow:0 0 0 2px #f0a83c50}
+.art{position:relative;min-height:108px;height:clamp(110px,24vw,166px);display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--cover)}
+.art:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(135deg,transparent 0,transparent 22px,#00000012 22px,#00000012 24px),linear-gradient(145deg,#ffffff15,#00000055)}
+.art strong{position:relative;font-size:clamp(34px,8vw,56px);font-weight:800;letter-spacing:-1px;text-shadow:0 3px 10px #0005;color:#fff}
+.art .platform{position:absolute;left:9px;top:9px;font-size:11px;font-weight:700;background:#10191bcc;padding:4px 7px;border-radius:5px;letter-spacing:.4px}
+.copy{display:flex;flex:1;flex-direction:column;padding:11px;gap:7px}
+.copy h2{margin:0;font-size:16px;line-height:1.25;font-weight:650;min-height:40px}
+.action{margin-top:auto;font-size:14px;font-weight:700;border-radius:8px;background:#304044;color:#d9e3dd;padding:9px;text-align:center}
+.card.ready .action{background:var(--amber);color:#1c1405}
+.controllers{margin-top:17px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.controllers summary{cursor:pointer;font-weight:600;min-height:32px}
+.controllers p{font-size:13px;line-height:1.45;margin:4px 0 10px;color:var(--dim)}
+.qrs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.qr{text-align:center;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px}
+.qr .box{width:100%;max-width:125px;aspect-ratio:1;min-height:32px;background:#fff;border-radius:8px;padding:5px;display:flex;align-items:center;justify-content:center;color:#444}
+.qr .box svg{width:100%;height:100%;image-rendering:pixelated}
+.pl{font-size:12px;font-weight:600}.st{font-size:11px;color:var(--dim)}.st.ok{color:#70d38a}
+#status{min-height:0;font-size:13px;color:var(--dim);margin-top:8px}
+@media(min-width:800px){.games{grid-template-columns:repeat(4,minmax(0,1fr))}.art{height:145px}.copy h2{font-size:18px}}
+@media(max-width:330px){body{padding:10px}.games{gap:8px}.copy{padding:8px}.copy h2{font-size:14px}.action{font-size:12px}.qrs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
 </head>
 <body>
-<div id="lobby">
- <div class="ltop"><h1>🎮 MonDrive тоглоом</h1></div>
- <div class="hint">Утсаа машинтай нэг Wi-Fi/hotspot-д холбоод доорх QR-ийг уншуулж, джойстик болгоно.</div>
- <div class="qrs">
-  <div class="qr"><span class="pl p1">Тоглогч 1</span><div class="box" id="q1"></div><span class="st" id="s1">Хүлээж байна</span></div>
-  <div class="qr"><span class="pl p2">Тоглогч 2</span><div class="box" id="q2"></div><span class="st" id="s2">Хүлээж байна</span></div>
-  <div class="qr"><span class="pl">Тоглогч 3</span><div class="box" id="q3"></div><span class="st" id="s3">Хүлээж байна</span></div>
-  <div class="qr"><span class="pl">Тоглогч 4</span><div class="box" id="q4"></div><span class="st" id="s4">Хүлээж байна</span></div>
- </div>
- <div class="net">Wi-Fi хаяг: <b id="addr">…</b></div>
- <div style="display:flex;gap:8px;margin-bottom:10px"><button onclick="location.href='retro.html?core=segaMD'">SEGA Mega Drive</button><button onclick="location.href='retro.html?core=psx'">PlayStation 1</button></div><div class="games" id="games"></div>
-</div>
-<div id="play"><canvas id="cv"></canvas></div>
-<div id="over"><h2 id="ovt"></h2><p id="ovp">A дарж дахин · Эхлэх товчоор цэс рүү</p></div>
+<header><h1>Тоглоом</h1><span>8 тоглоом</span></header>
+<main id="games" class="games" aria-label="Сонгосон тоглоомууд"></main>
+<div id="status" role="status"></div>
+<details class="controllers" id="controllers" open>
+ <summary>Утасны удирдлага</summary>
+ <p>Утсаа машинтай нэг Wi-Fi / hotspot-д холбоод QR уншуулна. Тоглоомын платформдоо тааруулж удирдлага (SNES, PlayStation, SEGA) сонгоно.</p>
+ <div class="qrs" id="qrs"></div>
+ <p id="net">Wi-Fi хаяг: …</p>
+</details>
 <script src="qrcode.js"></script>
+<script src="curated.js"></script>
 <script>
-var $=function(i){return document.getElementById(i)};
-var IN={1:{},2:{},3:{},4:{}}, base='';
-function held(p,k){return !!(IN[p]&&IN[p][k])}
-
-// ---- сервертэй холбоо ----
-function poll(){
- fetch('/inputs').then(function(r){return r.json()}).then(function(d){
-  IN={1:toSet(d['1']),2:toSet(d['2']),3:toSet(d['3']),4:toSet(d['4'])};
+(function(){
+'use strict';
+var lib=window.MonDriveGames, grid=document.getElementById('games'), cards=[], selected=0, usingPad=false, previous='', status=document.getElementById('status');
+lib.titles.forEach(function(g){
+ var a=document.createElement('a');a.className='card';a.href='retro.html?game='+encodeURIComponent(g.id);a.setAttribute('data-game',g.id);
+ var art=document.createElement('div');art.className='art';art.style.setProperty('--cover',g.color);
+ var platform=document.createElement('span');platform.className='platform';platform.textContent=g.platform;
+ var symbol=document.createElement('strong');symbol.textContent=g.badge;symbol.setAttribute('aria-hidden','true');
+ art.appendChild(platform);art.appendChild(symbol);
+ var copy=document.createElement('div');copy.className='copy';var title=document.createElement('h2');title.textContent=g.name;
+ var action=document.createElement('span');action.className='action';action.textContent='ROM оруулах';
+ copy.appendChild(title);copy.appendChild(action);a.appendChild(art);a.appendChild(copy);grid.appendChild(a);
+ cards.push({anchor:a,action:action,game:g});
+});
+lib.openDB().then(function(db){
+ return Promise.all(cards.map(function(c){return lib.read(db,lib.key(c.game.id)).then(function(r){
+  if(lib.validRecord(c.game,r)){c.anchor.classList.add('ready');c.action.textContent='Тоглох';}
+ });})).then(function(){db.close();});
+}).catch(function(){status.textContent='Хадгалсан тоглоомуудын санг нээж чадсангүй. ROM-оо дахин сонгож болно.';});
+var qrs=document.getElementById('qrs');
+for(var p=1;p<=4;p++){
+ var q=document.createElement('div');q.className='qr';
+ var label=document.createElement('span');label.className='pl';label.textContent='Тоглогч '+p;
+ var box=document.createElement('div');box.className='box';box.id='q'+p;box.textContent='…';
+ var st=document.createElement('span');st.className='st';st.id='s'+p;st.textContent='Хүлээж байна';
+ q.appendChild(label);q.appendChild(box);q.appendChild(st);qrs.appendChild(q);
+}
+var qrBase='';
+function info(){
+ fetch('/info').then(function(r){return r.json();}).then(function(d){
+  var address=d.ip+':'+d.port, base='http://'+address+'/';document.getElementById('net').textContent='Wi-Fi хаяг: '+address;
+  for(var i=1;i<=4;i++){
+   if(qrBase!==base){try{var qr=qrcode(0,'M');qr.addData(base+'pad.html?p='+i);qr.make();document.getElementById('q'+i).innerHTML=qr.createSvgTag({cellSize:4,margin:0});}catch(e){document.getElementById('q'+i).textContent='QR';}}
+   var s=document.getElementById('s'+i), on=!!(d.players&&d.players[i]);s.textContent=on?'Холбогдсон':'Хүлээж байна';s.className='st'+(on?' ok':'');
+  }
+  qrBase=base;
  }).catch(function(){});
 }
-function toSet(a){var o={};(a||[]).forEach(function(k){o[k]=1});return o}
-setInterval(poll,50);
-
-function info(){
- fetch('/info').then(function(r){return r.json()}).then(function(d){
-  base='http://'+d.ip+':'+d.port+'/';
-  $('addr').textContent=d.ip+':'+d.port;
-  for(var i=1;i<=4;i++)qr('q'+i,base+'pad.html?p='+i);
-  var c=d.players||{};
-  for(var i=1;i<=4;i++)mark('s'+i,c[i]);
- }).catch(function(){setTimeout(info,1500)});
-}
-function mark(id,on){var e=$(id);e.textContent=on?'● Холбогдсон':'Хүлээж байна';e.className='st'+(on?' ok':'')}
-function qr(id,url){try{var q=qrcode(0,'M');q.addData(url);q.make();$(id).innerHTML=q.createSvgTag({cellSize:4,margin:0})}catch(e){$(id).textContent='QR'}}
 info();setInterval(info,2000);
-
-// ---- тоглоомууд ----
-var GAMES=[
- {id:'cycle',name:'Гэрлэн мотоцикл',desc:'2 хүн. Мөрөө таслуулалгүй тэсэх. Эхлээд 3 оноо.'},
- {id:'pong',name:'Пинг-понг',desc:'2 хүн. 7 оноо хожигч. Дээш/доош.'},
- {id:'snake',name:'Могой',desc:'1 хүн. Идээш ид, мөртэйгөө мөргөлдөж болохгүй.'}
-];
-var sel=0;
-function drawMenu(){
- $('games').innerHTML='';
- GAMES.forEach(function(g,i){
-  var d=document.createElement('div');d.className='game'+(i===sel?' sel':'');
-  d.innerHTML='<h3>'+g.name+'</h3><p>'+g.desc+'</p>';
-  d.onclick=function(){sel=i;start()};
-  $('games').appendChild(d);
- });
-}
-drawMenu();
-
-// P1 джойстикоор цэс сонгох
-var navDelay=0;
+var pending=false;
 setInterval(function(){
- if($('play').style.display==='block')return;
- if(navDelay>0){navDelay--;return}
- if(held(1,'down')||held(1,'right')){sel=(sel+1)%GAMES.length;drawMenu();navDelay=4}
- else if(held(1,'up')||held(1,'left')){sel=(sel+GAMES.length-1)%GAMES.length;drawMenu();navDelay=4}
- else if(held(1,'a')){start()}
-},60);
-
-// ---- хөдөлгүүр ----
-var cv=$('cv'),ctx=cv.getContext('2d'),W=0,H=0,raf=0,game=null;
-function resize(){W=cv.width=cv.clientWidth;H=cv.height=cv.clientHeight}
-window.addEventListener('resize',resize);
-function start(){$('lobby').style.display='none';$('play').style.display='block';$('over').style.display='none';resize();
- var id=GAMES[sel].id;game=id==='cycle'?Cycle():id==='pong'?Pong():Snake();game.reset();loop()}
-function toMenu(){cancelAnimationFrame(raf);$('play').style.display='none';$('over').style.display='none';$('lobby').style.display='flex';drawMenu()}
-var overAt=0;
-function gameOver(txt){$('ovt').textContent=txt;$('over').style.display='flex';overAt=Date.now();game.done=true}
-function loop(){raf=requestAnimationFrame(loop);
- if(held(1,'start')&&(!game||Date.now()-(game.born||0)>400)){toMenu();return}
- if(game.done){if(held(1,'a')&&Date.now()-overAt>500){$('over').style.display='none';game.reset()}return}
- game.step();game.draw()}
-
-// ===== Гэрлэн мотоцикл =====
-function Cycle(){
- var cell=14,cols,rows,grid,P,score=[0,0],g={born:0,done:false};
- function dirFrom(p,cur){
-  if(held(p,'up')&&cur[1]!==1)return[0,-1];if(held(p,'down')&&cur[1]!==-1)return[0,1];
-  if(held(p,'left')&&cur[0]!==1)return[-1,0];if(held(p,'right')&&cur[0]!==-1)return[1,0];return cur}
- g.reset=function(){cols=Math.floor(W/cell);rows=Math.floor(H/cell);grid=new Int8Array(cols*rows);
-  P=[{x:(cols*0.25)|0,y:(rows/2)|0,d:[1,0],col:'#f0a83c',alive:true},
-     {x:(cols*0.75)|0,y:(rows/2)|0,d:[-1,0],col:'#4ea1f0',alive:true}];
-  g.done=false;g.born=Date.now();g.t=0};
- g.step=function(){g.t++;if(g.t%3)return; // хурд
-  for(var i=0;i<2;i++){var p=P[i];if(!p.alive)continue;p.d=dirFrom(i+1,p.d);}
-  for(i=0;i<2;i++){var p=P[i];if(!p.alive)continue;
-   var nx=p.x+p.d[0],ny=p.y+p.d[1];
-   if(nx<0||ny<0||nx>=cols||ny>=rows||grid[ny*cols+nx]){p.alive=false;continue}
-   grid[ny*cols+nx]=i+1;p.x=nx;p.y=ny}
-  var a=P[0].alive,b=P[1].alive;
-  if(!a||!b){if(a&&!b)score[0]++;else if(b&&!a)score[1]++;
-   var w=score[0]>=3?'Тоглогч 1 ХОЖЛОО 🏆':score[1]>=3?'Тоглогч 2 ХОЖЛОО 🏆':null;
-   if(w){gameOver(w);score=[0,0]}else{setTimeout(g.reset,700);g.done=true;setTimeout(function(){g.done=false},700)}}};
- g.draw=function(){ctx.fillStyle='#0c1416';ctx.fillRect(0,0,W,H);
-  for(var y=0;y<rows;y++)for(var x=0;x<cols;x++){var v=grid[y*cols+x];if(v){ctx.fillStyle=v===1?'#8a6220':'#2b5c8a';ctx.fillRect(x*cell,y*cell,cell-1,cell-1)}}
-  P.forEach(function(p){if(!p.alive)return;ctx.fillStyle=p.col;ctx.fillRect(p.x*cell,p.y*cell,cell-1,cell-1)});
-  ctx.fillStyle='#f0a83c';ctx.font='24px system-ui';ctx.fillText(score[0],20,34);
-  ctx.fillStyle='#4ea1f0';ctx.textAlign='right';ctx.fillText(score[1],W-20,34);ctx.textAlign='left'};
- return g}
-
-// ===== Пинг-понг =====
-function Pong(){
- var g={born:0,done:false},pad=90,pw=14,bx,by,vx,vy,y1,y2,s=[0,0];
- g.reset=function(){y1=y2=H/2-pad/2;bx=W/2;by=H/2;var dir=Math.random()<.5?-1:1;vx=dir*Math.max(6,W*0.006);vy=(Math.random()*2-1)*4;g.done=false;g.born=Date.now()};
- g.step=function(){
-  var sp=Math.max(7,H*0.012);
-  if(held(1,'up'))y1-=sp;if(held(1,'down'))y1+=sp;
-  if(held(2,'up'))y2-=sp;if(held(2,'down'))y2+=sp;
-  y1=Math.max(0,Math.min(H-pad,y1));y2=Math.max(0,Math.min(H-pad,y2));
-  bx+=vx;by+=vy;if(by<0){by=0;vy=-vy}if(by>H){by=H;vy=-vy}
-  if(bx<40+pw&&by>y1&&by<y1+pad&&vx<0){vx=-vx*1.05;vy+=(by-(y1+pad/2))/12}
-  if(bx>W-40-pw&&by>y2&&by<y2+pad&&vx>0){vx=-vx*1.05;vy+=(by-(y2+pad/2))/12}
-  if(bx<0){s[1]++;chk();g.reset()}if(bx>W){s[0]++;chk();g.reset()}};
- function chk(){if(s[0]>=7){gameOver('Тоглогч 1 ХОЖЛОО 🏆');s=[0,0]}else if(s[1]>=7){gameOver('Тоглогч 2 ХОЖЛОО 🏆');s=[0,0]}}
- g.draw=function(){ctx.fillStyle='#0c1416';ctx.fillRect(0,0,W,H);
-  ctx.strokeStyle='#223';ctx.setLineDash([10,14]);ctx.beginPath();ctx.moveTo(W/2,0);ctx.lineTo(W/2,H);ctx.stroke();ctx.setLineDash([]);
-  ctx.fillStyle='#f0a83c';ctx.fillRect(40,y1,pw,pad);ctx.fillStyle='#4ea1f0';ctx.fillRect(W-40-pw,y2,pw,pad);
-  ctx.fillStyle='#fff';ctx.fillRect(bx-7,by-7,14,14);
-  ctx.font='40px system-ui';ctx.fillStyle='#f0a83c';ctx.textAlign='center';ctx.fillText(s[0],W/2-60,54);
-  ctx.fillStyle='#4ea1f0';ctx.fillText(s[1],W/2+60,54);ctx.textAlign='left'};
- return g}
-
-// ===== Могой (1 хүн) =====
-function Snake(){
- var cell=22,cols,rows,snake,dir,food,grow,g={born:0,done:false},sc=0,t=0;
- g.reset=function(){cols=Math.floor(W/cell);rows=Math.floor(H/cell);snake=[{x:(cols/2)|0,y:(rows/2)|0}];dir=[1,0];grow=3;sc=0;t=0;place();g.done=false;g.born=Date.now()};
- function place(){food={x:(Math.random()*cols)|0,y:(Math.random()*rows)|0}}
- g.step=function(){
-  if(held(1,'up')&&dir[1]!==1)dir=[0,-1];else if(held(1,'down')&&dir[1]!==-1)dir=[0,1];
-  else if(held(1,'left')&&dir[0]!==1)dir=[-1,0];else if(held(1,'right')&&dir[0]!==-1)dir=[1,0];
-  t++;if(t%5)return;
-  var h={x:snake[0].x+dir[0],y:snake[0].y+dir[1]};
-  if(h.x<0||h.y<0||h.x>=cols||h.y>=rows||snake.some(function(s){return s.x===h.x&&s.y===h.y})){gameOver('Оноо: '+sc);return}
-  snake.unshift(h);if(h.x===food.x&&h.y===food.y){sc++;grow+=2;place()}if(grow>0)grow--;else snake.pop()};
- g.draw=function(){ctx.fillStyle='#0c1416';ctx.fillRect(0,0,W,H);
-  ctx.fillStyle='#e0663c';ctx.fillRect(food.x*cell,food.y*cell,cell-2,cell-2);
-  ctx.fillStyle='#5ec07a';snake.forEach(function(s){ctx.fillRect(s.x*cell,s.y*cell,cell-2,cell-2)});
-  ctx.fillStyle='#fff';ctx.font='24px system-ui';ctx.fillText('Оноо: '+sc,20,34)};
- return g}
+ if(pending||document.hidden)return;pending=true;fetch('/inputs').then(function(r){return r.json();}).then(function(d){
+  var k=d['1']||[], next=k.indexOf('right')>=0?'right':k.indexOf('down')>=0?'down':k.indexOf('left')>=0?'left':k.indexOf('up')>=0?'up':(k.indexOf('a')>=0||k.indexOf('cross')>=0)?'go':'';
+  if(next&&next!==previous){
+   usingPad=true;var cols=innerWidth>=800?4:2;
+   if(next==='go'){location.href=cards[selected].anchor.href;return;}
+   selected=(selected+(next==='right'?1:next==='left'?-1:next==='down'?cols:-cols)+cards.length)%cards.length;
+   cards.forEach(function(c,i){c.anchor.classList.toggle('sel',i===selected);});
+   cards[selected].anchor.scrollIntoView({block:'nearest'});
+  }
+  previous=next;
+ }).catch(function(){}).then(function(){pending=false;});
+},100);
+})();
 </script>
 </body>
 </html>
