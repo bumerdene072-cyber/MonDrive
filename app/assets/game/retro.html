@@ -1,27 +1,122 @@
-<!doctype html><html lang="mn"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MonDrive Retro</title><style>body{margin:0;background:#10191b;color:#fff;font:16px Arial}header{padding:12px}button,input{margin:6px;padding:10px}#game{width:100%;height:70vh}#status{padding:8px;color:#f0a83c}</style><header><button onclick="location.href='game.html'">Буцах</button><b id="title"></b><p>Өөрийн зөвшөөрөлтэй ROM / дискний файлыг сонгоно уу. Эхний ачаалалд интернэт шаардлагатай.</p><input id="rom" type="file"><button id="start">Тоглох</button><div id="status"></div></header><section id="catalog" style="padding:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px"></section><section style="padding:12px"><h3>Миний тоглоомууд</h3><div id="library" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px"></div></section><div id="game"></div><script>
-var core=location.search.indexOf('core=psx')>=0?'psx':'segaMD';
-document.getElementById('title').textContent=core==='psx'?'PlayStation 1':'SEGA Mega Drive';
-var catalog=document.getElementById('catalog');
-var sources=core==='psx'?[['PS1 Homebrew','https://www.psxdev.net/','PS1'],['itch.io PlayStation homebrew','https://itch.io/games/free/tag-playstation','PS']]:[['Mega Drive Homebrew','https://www.sega-16.com/','MD'],['itch.io Mega Drive','https://itch.io/games/free/tag-mega-drive','16']];
-sources.forEach(function(item){var a=document.createElement('a');a.href=item[1];a.style.cssText='display:block;background:#26383e;border-radius:14px;padding:16px;color:white;text-decoration:none';var icon=document.createElement('div');icon.style.cssText='height:85px;background:#15232b;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:bold;color:#f0a83c';icon.textContent=item[2];a.appendChild(icon);var t=document.createElement('p');t.textContent=item[0];a.appendChild(t);var b=document.createElement('span');b.textContent='Тоглоом хайх ↗';a.appendChild(b);catalog.appendChild(a)});
-var statusEl=document.getElementById('status'),prev={},busy=false;
-var db=null, selected=null;
-function renderLibrary(){if(!db)return;var el=document.getElementById('library');el.innerHTML='';var req=db.transaction('roms').objectStore('roms').openCursor();req.onsuccess=function(){var c=req.result;if(!c)return;var v=c.value;if(v.core===core){var b=document.createElement('button');b.style.cssText='background:#26383e;color:white;border:0;border-radius:12px;min-height:90px';b.textContent=(core==='psx'?'🎮 PS1 · ':'🎮 SEGA · ')+v.name;b.onclick=function(){selected=v.file;document.getElementById('start').click()};el.appendChild(b)}c.continue()}}
-try{var rq=indexedDB.open('mondrive-retro',1);rq.onupgradeneeded=function(){rq.result.createObjectStore('roms',{keyPath:'id'})};rq.onsuccess=function(){db=rq.result;renderLibrary()};rq.onerror=function(){statusEl.textContent='Тоглоом хадгалах сан нээгдсэнгүй'}}catch(e){}
-document.getElementById('rom').onchange=function(){selected=null;var f=this.files[0];if(f&&db){try{var tx=db.transaction('roms','readwrite');tx.objectStore('roms').put({id:core+':'+f.name,core:core,name:f.name,file:f});tx.oncomplete=renderLibrary;tx.onerror=function(){statusEl.textContent='Хадгалах зай хүрэлцэхгүй байж болно'}}catch(e){}}};
-document.getElementById('start').onclick=function(){
-var f=selected||document.getElementById('rom').files[0];if(!f){statusEl.textContent='Файл сонгоно уу';return}
-if(!window.WebAssembly){statusEl.textContent='Энэ WebView WebAssembly дэмжихгүй. Android System WebView шинэчилнэ үү.';return}
-this.disabled=true;window.EJS_player='#game';window.EJS_core=core;window.EJS_gameUrl=URL.createObjectURL(f);window.EJS_gameName=f.name;window.EJS_pathtodata='https://cdn.emulatorjs.org/stable/data/';window.EJS_startOnLoaded=true;window.EJS_threads=false;
-window.EJS_onGameStart=function(){statusEl.textContent='Тоглоом эхэлсэн. QR удирдлага туршилтын горим.'};
-var sc=document.createElement('script');sc.src=window.EJS_pathtodata+'loader.js';sc.onerror=function(){statusEl.textContent='Эмулятор ачаалагдсангүй. Интернэт шалгана уу.';document.getElementById('start').disabled=false};document.head.appendChild(sc);statusEl.textContent='Эмулятор ачаалж байна...';
+<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MonDrive Retro</title>
+<style>
+:root{--bg:#10191b;--panel:#1b282b;--text:#edf1ee;--dim:#a9b8b3;--amber:#f0a83c}
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;background:var(--bg);color:var(--text);font:400 16px system-ui,Arial,sans-serif}
+body{display:flex;flex-direction:column}header{padding:14px;display:flex;align-items:center;gap:12px;flex-shrink:0;border-bottom:1px solid #344347}
+#title{font-size:18px;font-weight:650;line-height:1.3}#platform{display:block;font-size:12px;color:var(--dim)}
+a,button,.file-button{background:#2b3b3e;color:var(--text);border:0;border-radius:9px;padding:11px 15px;font:600 15px system-ui,Arial,sans-serif;text-decoration:none;text-align:center;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}.primary{background:var(--amber);color:#1c1405;min-width:118px}
+#setup{padding:16px;overflow:auto;flex:1}
+.panel{max-width:670px;margin:0 auto 12px;background:var(--panel);border:1px solid #344347;border-radius:15px;padding:15px;display:flex;flex-direction:column;gap:9px}
+h2{font-size:18px;margin:0}p{font-size:14px;line-height:1.5;margin:0;color:var(--dim)}
+.filename{font-size:14px;line-height:1.35;overflow-wrap:anywhere;color:var(--text);padding:9px;background:#10191b;border-radius:8px}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.file-button:focus-within{outline:2px solid var(--amber)}
+#status{color:var(--dim);font-size:13px;padding:9px 15px;line-height:1.4;flex-shrink:0}
+#game{flex:1;min-height:0;background:#000;position:relative;width:100%;display:none}
+[hidden]{display:none!important}
+#actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+body.playing #setup{display:none}body.playing #game{display:block}body.playing #status{background:#10191b}
+</style>
+</head>
+<body>
+<header><a href="game.html" id="back">‹ Буцах</a><div><span id="title">Тоглоом</span><span id="platform"></span></div></header>
+<main id="setup">
+ <div class="panel">
+  <h2>Тоглоомын файл</h2>
+  <p>Өөрийн зөвшөөрөлтэй ROM / дискний файлыг нэг удаа сонгоно. Дараа нь хадгалсан файлаараа тоглоно.</p>
+  <span class="filename" id="romName">Хадгалсан файл алга</span>
+  <label class="file-button">ROM файл сонгох<input id="rom" type="file" aria-label="ROM файл сонгох"></label>
+  <p id="formats"></p>
+ </div>
+ <div class="panel" id="biosPanel" hidden>
+  <h2>PlayStation BIOS</h2>
+  <p>PS1-д шаардлагатай тохиолдолд өөрийн консолын BIOS файлыг сонгоно. Энэ файл гурван PS1 тоглоомд нийтлэг хадгалагдана.</p>
+  <span class="filename" id="biosName">BIOS нэмээгүй</span>
+  <label class="file-button">BIOS сонгох<input type="file" id="bios" accept=".bin" aria-label="PS1 BIOS файл сонгох"></label>
+ </div>
+ <div class="panel">
+  <p id="padHint"></p>
+  <p>Эмуляторын эхний ачаалалд интернэт хэрэгтэй. Хадгалалт, үргэлжлүүлэх боломжийг эмуляторын Save/Load цэснээс ашиглана.</p>
+  <div id="actions"><button id="start" class="primary" disabled>Тоглох</button></div>
+ </div>
+</main>
+<div id="status" role="status" aria-live="polite">Хадгалсан файлыг шалгаж байна…</div>
+<div id="game"></div>
+<script src="curated.js"></script>
+<script>
+(function(){
+'use strict';
+var lib=window.MonDriveGames, game=lib.find(new URLSearchParams(location.search).get('game'));
+if(!game){location.replace('game.html');return;}
+function el(i){return document.getElementById(i);}
+var db=null,rom=null,bios=null,starting=false,selectedDuringLoad=false,biosDuringLoad=false,urls=[],storageStatus='',core=game.core;
+el('title').textContent=game.name;el('platform').textContent=game.platform;document.title=game.name+' · MonDrive';
+el('rom').accept=lib.formats[core].map(function(x){return '.'+x;}).join(',');
+el('formats').textContent='Дэмжих файл: '+lib.formats[core].map(function(x){return '.'+x;}).join(', ')+(core==='psx'?'. CUE/BIN хос файлыг нэг архивт багцална, эсвэл CHD ашиглана.':'');
+el('biosPanel').hidden=core!=='psx';
+el('padHint').textContent='Утасны удирдлага: '+(core==='psx'?'PlayStation':core==='snes'?'SNES':'SEGA')+' горим сонгоно.';
+function message(t){el('status').textContent=t;}
+function update(){
+ el('romName').textContent=rom?rom.name:'Хадгалсан файл алга';
+ el('biosName').textContent=bios?bios.name:'BIOS нэмээгүй';
+ el('start').disabled=!rom||starting;
+}
+var opened=lib.openDB().then(function(d){
+ db=d;return Promise.all([lib.read(db,lib.key(game.id)),core==='psx'?lib.read(db,lib.biosKey):Promise.resolve(null)]).then(function(records){
+  if(!selectedDuringLoad&&lib.validRecord(game,records[0]))rom=records[0].file;
+  if(!biosDuringLoad&&records[1]&&records[1].file&&records[1].file.size===524288)bios=records[1].file;
+  update();if(!selectedDuringLoad&&!biosDuringLoad)message(rom?'Хадгалсан ROM бэлэн.':'ROM файлаа сонгоно уу.');
+ });
+}).catch(function(){storageStatus='Хадгалсан файлын сан нээгдсэнгүй.';message(storageStatus+' Файлыг энэ удаад шууд сонгож тоглож болно.');});
+el('rom').onchange=function(){
+ var f=this.files[0];if(!f)return;
+ if(!lib.validFile(game,f)){message('Энэ платформд тохирох ROM файлын төрлийг сонгоно уу.');this.value='';return;}
+ selectedDuringLoad=true;rom=f;update();message('Файл сонгогдлоо. Хадгалж байна…');
+ opened.then(function(){
+  if(!db){message('ROM бэлэн боловч хадгалж чадсангүй. Энэ удаад тоглож болно.');return;}
+  return lib.write(db,lib.record(game,f)).then(function(){if(rom===f&&!starting)message('ROM хадгалагдлаа. Тоглох товчийг дарна уу.');});
+ }).catch(function(){if(rom===f&&!starting)message('Хадгалах зай хүрэлцэхгүй байж болно. Энэ удаад тоглож болно.');});
 };
-
-// Downloadable homebrew catalog; original project hosts retain the files.
-var games=core==='psx'?[{name:'Nortis',file:'release.zip',url:'https://github.com/jbreckmckye/nortis/releases/download/build/release.zip',img:'https://raw.githubusercontent.com/jbreckmckye/nortis/master/blog/img.png',source:'https://github.com/jbreckmckye/nortis'}]:[
-['30 Years of Nintendont','30yearsofnintendont'],['ASCII War','asciiwar'],['Astronauta Perdido','astroperdido']].map(function(x){var root='https://raw.githubusercontent.com/retrobrews/md-games/master/';return {name:x[0],file:x[1]+'.bin',url:root+x[1]+'.bin',img:root+x[1]+'.png',source:'https://github.com/retrobrews/md-games'}});
-games.forEach(function(g){var card=document.createElement('article');card.style.cssText='background:#26383e;border-radius:14px;padding:10px';var img=document.createElement('img');img.src=g.img;img.alt=g.name;img.style.cssText='width:100%;height:120px;object-fit:contain;background:#111';card.appendChild(img);var title=document.createElement('h3');title.textContent=g.name;card.appendChild(title);var btn=document.createElement('button');btn.textContent='Татах';card.appendChild(btn);var play=document.createElement('button');play.textContent='Тоглох';play.disabled=true;card.appendChild(play);var link=document.createElement('a');link.href=g.source;link.textContent='Эх сурвалж';link.style.color='#fff';card.appendChild(link);catalog.insertBefore(card,catalog.firstChild);var saved=null;play.onclick=function(){selected=saved;document.getElementById('start').click()};btn.onclick=function(){if(!db){statusEl.textContent='Хадгалах сан бэлэн биш';return}btn.disabled=true;statusEl.textContent=g.name+' татаж байна...';fetch(g.url).then(function(res){if(!res.ok)throw Error('HTTP '+res.status);return res.blob()}).then(function(blob){if(!blob.size||blob.size>200*1024*1024)throw Error('Invalid file size');saved=new File([blob],g.file);var tx=db.transaction('roms','readwrite');tx.objectStore('roms').put({id:core+':'+g.file,core:core,name:g.name,file:saved});tx.oncomplete=function(){renderLibrary();btn.textContent='Татсан';play.disabled=false;statusEl.textContent='Хадгаллаа'};tx.onerror=function(){btn.disabled=false;statusEl.textContent='Хадгалж чадсангүй'}}).catch(function(){btn.disabled=false;statusEl.textContent='Шууд таталт амжилтгүй. Эх сурвалжаас татаж ROM сонгоно уу.'})}});
-
-var map=core==='psx'?{up:4,down:5,left:6,right:7,start:3,select:2,cross:0,square:1,circle:8,triangle:9,l:10,r:11,l2:12,r2:13}:{up:4,down:5,left:6,right:7,start:3,a:8,b:0,c:9,x:1,y:10,z:11};
-setInterval(function(){if(busy)return;var em=window.EJS_emulator,gm=em&&em.gameManager;if(!gm||typeof gm.simulateInput!=='function')return;busy=true;fetch('/inputs').then(function(r){return r.json()}).then(function(d){for(var p=1;p<=4;p++){var keys=d[p]||[];Object.keys(map).forEach(function(k){var id=p+':'+k,v=keys.indexOf(k)>=0?1:0;if(prev[id]!==v){gm.simulateInput(p-1,map[k],v);prev[id]=v}})}}).catch(function(){}).then(function(){busy=false})},50);
-</script></html>
+el('bios').onchange=function(){
+ var f=this.files[0];if(!f)return;
+ if(!/\.bin$/i.test(f.name)||f.size!==524288){message('512 KB хэмжээтэй PS1 BIOS .bin файл сонгоно уу.');this.value='';return;}
+ biosDuringLoad=true;bios=f;update();message('BIOS хадгалж байна…');
+ opened.then(function(){if(!db){message('BIOS энэ удаад ашиглагдана. Хадгалж чадсангүй.');return;}return lib.write(db,{id:lib.biosKey,core:'psx',name:f.name,file:f}).then(function(){if(!starting)message('PS1 BIOS хадгалагдлаа.');});})
+ .catch(function(){if(!starting)message('BIOS хадгалж чадсангүй. Энэ удаад ашиглагдана.');});
+};
+function blobUrl(f){var u=URL.createObjectURL(f);urls.push(u);return u;}
+function fail(){
+ starting=false;document.body.classList.remove('playing');el('start').textContent='Дахин ачаалах';el('start').disabled=false;
+ el('start').onclick=function(){location.reload();};message('Эмулятор ачаалагдсангүй. Интернэтээ шалгаад дахин оролдоно уу.');
+}
+el('start').onclick=function(){
+ if(starting||!rom)return;
+ if(!window.WebAssembly){message('Энэ WebView WebAssembly дэмжихгүй.');return;}
+ starting=true;update();document.body.classList.add('playing');message('Эмулятор ачаалж байна…'+(core==='psx'&&!bios?' PS1 BIOS шаардлагатай байж болно.':''));
+ window.EJS_player='#game';window.EJS_core=core;window.EJS_gameUrl=blobUrl(rom);
+ window.EJS_gameName=game.name;window.EJS_gameID=game.gameID;window.EJS_pathtodata='https://cdn.emulatorjs.org/stable/data/';
+ if(core==='psx'&&bios)window.EJS_biosUrl=blobUrl(bios);
+ window.EJS_startOnLoaded=true;window.EJS_threads=false;
+ window.EJS_onGameStart=function(){message('Тоглоом эхэллээ. Утасны удирдлага холбож болно. Save/Load цэсээр хадгална.');};
+ var sc=document.createElement('script');sc.src=window.EJS_pathtodata+'loader.js';sc.onerror=fail;document.head.appendChild(sc);
+};
+var map=core==='psx'?{up:4,down:5,left:6,right:7,start:3,select:2,cross:0,square:1,circle:8,triangle:9,l:10,r:11,l2:12,r2:13}:core==='snes'?{up:4,down:5,left:6,right:7,start:3,select:2,b:0,y:1,a:8,x:9,l:10,r:11}:{up:4,down:5,left:6,right:7,start:3,a:8,b:0,c:9,x:1,y:10,z:11};
+var prev={},busy=false,lastManager=null;
+setInterval(function(){
+ if(busy||!starting)return;var em=window.EJS_emulator,gm=em&&em.gameManager;
+ if(!gm||typeof gm.simulateInput!=='function')return;
+ if(gm!==lastManager){lastManager=gm;prev={};}
+ busy=true;fetch('/inputs').then(function(r){return r.json();}).then(function(d){
+  for(var p=1;p<=4;p++){var keys=d[p]||[];Object.keys(map).forEach(function(k){var id=p+':'+k,v=keys.indexOf(k)>=0?1:0;if(prev[id]!==v){gm.simulateInput(p-1,map[k],v);prev[id]=v;}});}
+ }).catch(function(){}).then(function(){busy=false;});
+},50);
+window.addEventListener('pagehide',function(){urls.forEach(function(u){URL.revokeObjectURL(u);});if(db)db.close();});
+})();
+</script>
+</body>
+</html>
