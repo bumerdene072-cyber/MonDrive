@@ -146,6 +146,7 @@ public class MainActivity extends Activity implements LocationListener {
         Updater.foreground = true;
         home.onResume();
         if (web != null) web.onResume();
+        startCatflixPlayerMonitor();
         if (video != null) video.start();
         startLocation();
         if (mode.equals("maps")) startMapLocation();
@@ -586,6 +587,9 @@ public class MainActivity extends Activity implements LocationListener {
     // ---------- агуулга ----------
 
     private void closeContent() {
+        ui.removeCallbacks(catflixPlayerMonitor);
+        catflixPlayerWasActive = false;
+        catflixZoomAttempts = 0;
         ui.removeCallbacks(keepPlaying);
         stopMapLocation();
         mapFollowing = false;
@@ -957,7 +961,58 @@ public class MainActivity extends Activity implements LocationListener {
             view.evaluateJavascript(out.toString("UTF-8")
                     + "\n;if(window.__mondriveCatflixFit)window.__mondriveCatflixFit(" + width + ",'" + profile + "');", null);
         } catch (IOException e) { android.util.Log.w("MonDriveCatflix", "CSS compatibility", e); }
+        try (InputStream in = getAssets().open("catflix-player-fit.js")) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096]; int n;
+            while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+            view.evaluateJavascript(out.toString("UTF-8"), null);
+            catflixPlayerWasActive = false;
+            catflixZoomAttempts = 0;
+            startCatflixPlayerMonitor();
+        } catch (IOException e) { android.util.Log.w("MonDriveCatflix", "Player fit", e); }
     }
+
+    private boolean catflixPlayerWasActive;
+    private int catflixZoomAttempts;
+
+    private void startCatflixPlayerMonitor() {
+        ui.removeCallbacks(catflixPlayerMonitor);
+        if (web != null && mode.equals("netflix") && isCatflixSite(web.getUrl())
+                && !"original".equals(catflixDisplayProfile()) && visible) {
+            ui.postDelayed(catflixPlayerMonitor, 350);
+        }
+    }
+
+    // Reset an inherited WebView pinch scale only when the actual player is active.
+    private final Runnable catflixPlayerMonitor = new Runnable() {
+        @Override public void run() {
+            final WebView v = web;
+            if (v == null || !visible || !mode.equals("netflix") || !isCatflixSite(v.getUrl())
+                    || "original".equals(catflixDisplayProfile())) return;
+            if (!moving && !floating) {
+                v.evaluateJavascript("window.__mondriveCatflixPlayerInfo?window.__mondriveCatflixPlayerInfo():null",
+                        new android.webkit.ValueCallback<String>() {
+                    @Override public void onReceiveValue(String result) {
+                        if (web != v || !visible || moving || floating || !mode.equals("netflix")
+                                || !isCatflixSite(v.getUrl()) || result == null) return;
+                        try {
+                            JSONObject state = new JSONObject(result);
+                            boolean active = state.optBoolean("active");
+                            if (active != catflixPlayerWasActive) catflixZoomAttempts = 0;
+                            catflixPlayerWasActive = active;
+                            double scale = state.optDouble("scale", 1);
+                            if (active && scale > 0 && Math.abs(scale - 1) > 0.08
+                                    && catflixZoomAttempts < 2 && Build.VERSION.SDK_INT >= 21) {
+                                catflixZoomAttempts++;
+                                v.zoomBy((float)Math.max(0.25, Math.min(4, 1 / scale)));
+                            }
+                        } catch (Exception ignored) { }
+                    }
+                });
+            }
+            ui.postDelayed(this, 900);
+        }
+    };
 
     /** Netflix утасны хөтөч дээр апп руу шилжүүлдэг тул компьютерийн хувилбарыг хүснэ. Chrome-ийн хувилбар нь жинхэнэ. */
     private static String desktopUa(String ua) {
