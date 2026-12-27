@@ -1,8 +1,8 @@
 // Conservative WebView compatibility: keep all original page styles and dialogs.
-// No dismiss, click, hide, CSS disabling, or changes to site content/access controls.
+// No forced dismissal, CSS disabling, or changes to site content/access controls.
 (function () {
   'use strict';
-  if (!/(^|\.)catflix\.mov$/i.test(location.hostname) || window.__mondriveCatflixFit) return;
+  if (location.protocol !== 'https:' || !/(^|\.)catflix\.mov$/i.test(location.hostname) || window.__mondriveCatflixFit) return;
   var oldRange = !matchMedia('(width >= 0px)').matches;
   var oldLayer = typeof window.CSSLayerBlockRule === 'undefined';
   var oldColor = !(window.CSS && CSS.supports('color','oklch(60% .1 100)'));
@@ -11,6 +11,95 @@
   var styleMark = 'data-mondrive-cat-safe';
   var languageFix = '#cinecat-language-welcome[open]{position:fixed!important;top:12px!important;right:12px!important;bottom:12px!important;left:12px!important;margin:auto!important;width:auto!important;max-width:420px!important;max-height:calc(100% - 24px)!important;box-sizing:border-box!important;overflow:auto!important;transform:none!important}';
   var railFix = '.rail-wrap{min-width:0;max-width:100%}.rail.grid.grid-flow-col{display:grid!important;grid-auto-flow:column!important;grid-auto-columns:max-content!important;gap:12px;overflow-x:auto!important;overflow-y:hidden!important;max-width:100%;box-sizing:border-box;padding-left:16px;padding-right:16px;-webkit-overflow-scrolling:touch}';
+
+  // Select English only inside the site's dedicated welcome language dialog.
+  // Use the site's normal selection handler so it can persist the preference.
+  var languageDialog = null, languageChoice = null, languageActionAt = 0,
+      languageAttempts = 0, languageConfirmed = false, languageTimer = 0;
+  function englishCode(value) {
+    return /^en(?:[-_][a-z]{2})?$/i.test(String(value || '').trim());
+  }
+  function englishLabel(value) {
+    return /^(?:english(?:\s*\((?:us|uk|united states|united kingdom)\))?|english[\s·–-]+en|en[\s·–-]+english|en)$/i.test(
+      String(value || '').replace(/(?:\uD83C[\uDDE6-\uDDFF]){2}/g, '').replace(/\s+/g, ' ').trim());
+  }
+  function englishControl(el) {
+    return ['data-lang','data-language','data-locale','lang','value'].some(function (a) {
+      return englishCode(el.getAttribute(a)) || englishLabel(el.getAttribute(a));
+    }) || englishLabel(el.getAttribute('aria-label')) ||
+      englishLabel(el.textContent) || englishLabel(el.title);
+  }
+  function languageUsable(el) {
+    return !el.disabled && el.getAttribute('aria-disabled') !== 'true' &&
+      !el.hidden && el.getClientRects().length > 0 &&
+      getComputedStyle(el).visibility !== 'hidden';
+  }
+  function selectEnglish() {
+    var dialog = document.querySelector('dialog#cinecat-language-welcome[open]');
+    if (!dialog) { languageDialog = languageChoice = null; return; }
+    if (dialog !== languageDialog) {
+      languageDialog = dialog; languageChoice = null; languageAttempts = 0; languageConfirmed = false;
+    }
+    if (languageChoice) {
+      // A select/radio may require a separate confirmation. Only commit the
+      // clearly selected English preference within this exact dialog.
+      var chosen = languageChoice.tagName === 'SELECT' ?
+        (languageChoice.selectedIndex >= 0 && englishControl(languageChoice.options[languageChoice.selectedIndex])) :
+        languageChoice.checked || languageChoice.getAttribute('aria-checked') === 'true' ||
+        languageChoice.getAttribute('aria-selected') === 'true' ||
+        languageChoice.getAttribute('aria-pressed') === 'true' ||
+        languageChoice.getAttribute('data-selected') === 'true';
+      if (chosen && !languageConfirmed && Date.now() - languageActionAt >= 200 &&
+          !dialog.querySelector('input[type="checkbox"],input[type="password"]')) {
+        var confirms = Array.prototype.filter.call(dialog.querySelectorAll('button,[role="button"]'), function (b) {
+          return b !== languageChoice && languageUsable(b) &&
+            /^(?:continue(?: in english)?|confirm(?: language)?|save(?: language)?|apply(?: language)?|done|ok)$/i.test(
+              String(b.getAttribute('aria-label') || b.textContent || '').replace(/\s+/g,' ').trim());
+        });
+        if (confirms.length === 1) { languageConfirmed = true; confirms[0].click(); }
+      }
+      if (chosen || languageConfirmed || Date.now() - languageActionAt < 1200 || languageAttempts >= 2) return;
+      if (!dialog.contains(languageChoice)) languageChoice = null;
+      else { languageAttempts++; languageActionAt = Date.now(); languageChoice.click(); queueLanguage(250); return; }
+    }
+    var selects = dialog.querySelectorAll('select');
+    for (var i=0;i<selects.length;i++) {
+      var select=selects[i]; if (!languageUsable(select)) continue;
+      for (var j=0;j<select.options.length;j++) {
+        var option=select.options[j];
+        if (option.disabled || !englishControl(option)) continue;
+        languageChoice = select; languageAttempts++; languageActionAt=Date.now();
+        if (select.selectedIndex !== j) {
+          select.selectedIndex=j;
+          select.dispatchEvent(new Event('input',{bubbles:true}));
+          select.dispatchEvent(new Event('change',{bubbles:true}));
+        }
+        queueLanguage(250); return;
+      }
+    }
+    var controls=dialog.querySelectorAll('button,[role="button"],input[type="radio"],[role="radio"],[role="option"]');
+    for (var k=0;k<controls.length;k++) {
+      var control=controls[k];
+      if (!languageUsable(control) || !englishControl(control)) continue;
+      languageChoice=control; languageAttempts++; languageActionAt=Date.now();
+      control.click(); queueLanguage(250); queueLanguage(1500); return;
+    }
+  }
+  function queueLanguage(delay) {
+    // A separate timer avoids interfering with the existing viewport/CSS work.
+    setTimeout(function () { try { selectEnglish(); } catch (_) {} }, delay);
+  }
+  [0, 300, 1000, 2500, 5000, 10000, 20000].forEach(queueLanguage);
+  if (window.MutationObserver) {
+    new MutationObserver(function () {
+      if (languageTimer) return;
+      languageTimer=setTimeout(function () {
+        languageTimer=0;
+        try { selectEnglish(); } catch (_) {}
+      }, 120);
+    }).observe(document.documentElement, {subtree:true,childList:true,attributes:true,
+      attributeFilter:['open','aria-checked','aria-selected','aria-pressed','data-selected','disabled']});
+  }
 
   function openDialog() {
     // Preserve the site's own dialogs, including the language selector.
