@@ -85,7 +85,7 @@ public class MainActivity extends Activity implements LocationListener {
     private boolean floating;
     private VideoView video;
     private ProgressBar progress;
-    private View dpad, guard;
+    private View dpad, guard, catflixDisplayButton;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
     private GeolocationPermissions.Callback geoCallback;
     private String geoOrigin;
@@ -263,6 +263,11 @@ public class MainActivity extends Activity implements LocationListener {
         rail.addView(railButton(R.drawable.ic_float, "Цонхоор", new View.OnClickListener() {
             @Override public void onClick(View v) { startFloat(); }
         }));
+        catflixDisplayButton = railButton(R.drawable.ic_size, "Catflix харагдац", new View.OnClickListener() {
+            @Override public void onClick(View v) { showCatflixDisplayMenu(); }
+        });
+        catflixDisplayButton.setVisibility(View.GONE);
+        rail.addView(catflixDisplayButton);
         content.addView(rail, new LinearLayout.LayoutParams(dp(80), MATCH));
 
         stage = new FrameLayout(this);
@@ -649,6 +654,7 @@ public class MainActivity extends Activity implements LocationListener {
             mapNetwork = savedNetwork;
         }
         mode = m;
+        catflixDisplayButton.setVisibility(m.equals("netflix") ? View.VISIBLE : View.GONE);
         dpad.setVisibility(m.equals("tvweb") ? View.VISIBLE : View.GONE);
         progress.setVisibility(View.VISIBLE);
         content.setVisibility(View.VISIBLE);
@@ -677,8 +683,8 @@ public class MainActivity extends Activity implements LocationListener {
             s.setBuiltInZoomControls(true);
             s.setDisplayZoomControls(false);
             s.setTextZoom(100);
-            // Explicit mobile fit is controlled by the viewport rather than overview mode.
-            s.setLoadWithOverviewMode(false);
+            // Default to the natural full-width viewport; forced phone fit is opt-in.
+            s.setLoadWithOverviewMode(!"phone".equals(catflixDisplayProfile()));
             w.setInitialScale(0);
         }
         if (m.equals("zurhai")) {
@@ -889,7 +895,7 @@ public class MainActivity extends Activity implements LocationListener {
                     if (web == w && right - left > 0 && right - left != oldRight - oldLeft
                             && isCatflixSite(w.getUrl())) {
                         w.evaluateJavascript("if(window.__mondriveCatflixFit)window.__mondriveCatflixFit("
-                                + (right - left) + ");", null);
+                                + (right - left) + ",'" + catflixDisplayProfile() + "');", null);
                     }
                 }
             });
@@ -914,14 +920,42 @@ public class MainActivity extends Activity implements LocationListener {
                 && (host.equalsIgnoreCase("catflix.mov") || host.toLowerCase(java.util.Locale.ROOT).endsWith(".catflix.mov"));
     }
 
+    private String catflixDisplayProfile() {
+        String p = prefs().getString("catflix_display_v2", "adaptive");
+        return "phone".equals(p) || "original".equals(p) ? p : "adaptive";
+    }
+
+    private void showCatflixDisplayMenu() {
+        if (!mode.equals("netflix") || web == null || !isCatflixSite(web.getUrl())) return;
+        if (moving || floating) { toast("Зогссон үедээ үндсэн цонхонд харагдац сонгоно уу"); return; }
+        final String[] profiles = new String[]{"adaptive", "phone", "original"};
+        String profile = catflixDisplayProfile();
+        int current = "phone".equals(profile) ? 1 : "original".equals(profile) ? 2 : 0;
+        new android.app.AlertDialog.Builder(this).setTitle("Catflix харагдац")
+                .setSingleChoiceItems(new String[]{"Нийцтэй — дэлгэцийн өргөн", "Утасны загвар", "Сайтын анхны харагдац"}, current,
+                        new android.content.DialogInterface.OnClickListener() {
+                            @Override public void onClick(android.content.DialogInterface d, int which) {
+                                d.dismiss();
+                                if (moving || !mode.equals("netflix") || web == null || !isCatflixSite(web.getUrl())) return;
+                                String url = web.getUrl();
+                                prefs().edit().putString("catflix_display_v2", profiles[which]).apply();
+                                openWeb("netflix", url);
+                            }
+                        })
+                .setNegativeButton("Болих", null).show();
+    }
+
     private void applyCatflixCompat(WebView view) {
+        // The original mode is an actionable fallback: do not inject or replace any site CSS.
+        String profile = catflixDisplayProfile();
+        if ("original".equals(profile)) return;
         try (InputStream in = getAssets().open("catflix-compat.js")) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[4096]; int n;
             while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
             int width = view.getWidth();
             view.evaluateJavascript(out.toString("UTF-8")
-                    + "\n;if(window.__mondriveCatflixFit)window.__mondriveCatflixFit(" + width + ");", null);
+                    + "\n;if(window.__mondriveCatflixFit)window.__mondriveCatflixFit(" + width + ",'" + profile + "');", null);
         } catch (IOException e) { android.util.Log.w("MonDriveCatflix", "CSS compatibility", e); }
     }
 
